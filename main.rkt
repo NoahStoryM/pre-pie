@@ -16,7 +16,13 @@
 (define (read-program input [source 'input] #:budget [limit default-budget])
   (port-count-lines! input)
   (define forms
-    (parameterize ([read-accept-reader #f] [read-accept-lang #f] [read-accept-graph #f])
+    ;; A library caller's readtable can run arbitrary Racket code on an
+    ;; input character. Read with the stock table and disallow reader modules.
+    (parameterize ([current-readtable #f]
+                   [read-accept-reader #f]
+                   [read-accept-lang #f]
+                   [read-accept-compiled #f]
+                   [read-accept-graph #f])
       (let loop ([items '()])
         (define next (read-syntax source input))
         (if (eof-object? next) (reverse items) (loop (cons next items))))))

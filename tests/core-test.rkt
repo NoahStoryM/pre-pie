@@ -85,6 +85,16 @@
   (for ([case (in-list bad)])
     (check-exn exn:fail:pre-pie? (lambda () (load-string case)) case))
   (check-exn exn:fail:read? (lambda () (load-string "#reader racket")))
+  (define read-macro-called? #f)
+  (define ambient-readtable
+    (make-readtable #f #\! 'terminating-macro
+                    (lambda args (set! read-macro-called? #t) 'hijacked)))
+  (parameterize ([current-readtable ambient-readtable])
+    (define stock-program (load-string "(: ! U) (define ! Word)"))
+    (check-equal? (program-declarations stock-program) '(!))
+    (check-equal? (normal-declaration stock-program '!) 'Word)
+    (check-false read-macro-called?))
+
   (check-exn exn:fail:budget?
              (lambda () (definitionally-equal? demo 'Four 'Four 'U #:budget 0)))
 
