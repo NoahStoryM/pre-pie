@@ -70,12 +70,10 @@ finite ordered transparent signature commutes with substitution, and
 opaque identities stay rigid. These extensions are paper arguments,
 not mechanized proofs or a formal checker correctness result.
 
-**Open:** strong normalization under all compatible steps and hence the
-totality of normal-form conversion on all well-typed extended inputs.
-An embedding proof needs a typed target supporting this dependent
-elimination, plus reflection or strict step simulation through annotation
-erasure, open contexts, and reduction inside motives and branches.
-[Annotated ECC strong sums](https://www.cs.rhul.ac.uk/~zhaohui/LICS89.pdf)
-and [a mechanized weak-head calculus with dependent prodrec](https://arxiv.org/html/2603.29716v1)
-are helpful comparisons, not that proof. Tests and fuel do not close
-this gate. No identity types, eta, or new universe are introduced.
+[Direct paper proof](../research/sigma-metatheory.md): full strong normalization
+and confluence for the declarative calculus, with all compatible steps in
+open motives and branches and with ordered transparent definitions. Together
+with preservation these establish decidability of **unbudgeted** normal-form
+conversion on legal inputs. No result about the sufficiency of fixed fuel,
+machine-checked correctness of the implementation, general annotation
+inference, or extensions such as Id follows from that proof.
