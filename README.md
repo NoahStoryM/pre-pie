@@ -1,23 +1,52 @@
 # Pre-Pie
 
-Pre-Pie is an independent Racket research project for a small, typed language of static computation. It does not depend on the PreRacket implementation.
+An independent Racket experiment in static type computation. See the
+[research roadmap](https://github.com/NoahStoryM/pre-racket/issues/186), the
+[design proposal](https://github.com/NoahStoryM/pre-racket/issues/185#issuecomment-7915045342),
+and the [core specification](spec/core.md).
 
-## First experiment
+Run from the repository root with Racket CS 9.3 (full distribution):
 
-- A writable universe `U` of small types and a separate large formation judgment; never `U : U`.
-- A single binding and application model: `Pi`, `lambda`, application, and derived nondependent arrows.
-- The same `define` for ordinary typed definitions and type constructors. Transparent definitions unfold; checked opaque definitions retain their identity.
-- Bidirectional source checking and capture-avoiding α/β/δ conversion. η is not assumed. Define mathematical rules independently of parser and normalizer choices.
-- Use `Word`, `Pair`, `PairOf`, and higher-order `Twice` to demonstrate `Four ≡ (Pair Point Point)`. Include dependent instantiation, scope and opacity counterexamples, no self-classification or recursive δ, and an independent reduction oracle.
-- Racket provides host modules and syntax infrastructure; it is not part of Pre-Pie's object language. Do not admit arbitrary host computation into conversion.
+```sh
+racket main.rkt examples/four.pp
+raco test tests/core-test.rkt
+```
 
-No universe hierarchy, Refine, inductives, general recursion, proof search, QTT, resource semantics, or machine backend in this first experiment. Passing tests is evidence about an implementation, not a proof of normalization or consistency.
+The [first example](examples/four.pp) defines `Integer`, `PairOf`, `Point`,
+`Twice`, and `Four` using ordinary definitions. In the output, `Four` has type
+`U` and normal form `(Pair (Pair Word Word) (Pair Word Word))`, i.e.
+`(Pair Point Point)` after unfolding `Point`. The test suite also queries
+conversion itself, not just the printout.
 
-## Research links
+## Initial scope
 
-- [PreRacket long-term roadmap (#186)](https://github.com/NoahStoryM/pre-racket/issues/186)
-- [Pre-Pie design study and project plan (#185)](https://github.com/NoahStoryM/pre-racket/issues/185#issuecomment-7915045342)
-- [F* / Low* research (#1)](https://github.com/NoahStoryM/pre-pie/issues/1), separate from prototype scope
-- [Independent resource calculus (#187)](https://github.com/NoahStoryM/pre-racket/issues/187)
+The small core has one writable universe, a separate metalevel formation
+class, Pi, lambda, application, nonrecursive definitions, opacity, and
+beta-delta conversion. Arrows and curried surface forms are syntax.
+`Word` is an abstract primitive type and does not specify a machine layout.
+`Pair` only forms types; no product values or eliminators are claimed.
 
-Implementation candidates and independent review evidence are submitted separately from this charter. The future PreRacket boundary is checked static information, not backend code or resource authority granted by user terms.
+The first reader handles s-expressions, not a user-facing `#lang`. A future
+Racket macro/module frontend may elaborate into the same checked fragment.
+No PreRacket dependency, solver, resource model, universes hierarchy, or backend.
+There is no implicit eta rule. See [the research plan](research/roadmap.md)
+for open decisions and staged acceptance criteria.
+
+## Implementation boundaries
+
+- `private/core.rkt`: scoped core syntax; bound occurrences become de Bruijn
+  indices and global declarations get fresh identities.
+- `private/check.rkt`: shape elaboration, formation and bidirectional typing;
+  declaration order prevents recursive unfolding. Opaque bodies are checked
+  and then discarded.
+- `private/normalize.rkt`: indexed substitution, beta-delta reduction and
+  comparison; receives a callback that only reveals checked transparent
+  constants. The prototype uses syntactic normalization, not NbE.
+- `main.rkt`: file reader, CLI and checked query API. The opaque program handle
+  cannot be fabricated through this API.
+- `tests/oracle.rkt`: independent named, alpha-refreshing substitution model
+  for differential checks. It tests normalization on accepted fixtures, not
+  the correctness of the type checker or strong normalization on all terms.
+
+A normalization budget failure is reported separately from a typing diagnostic.
+Tests are witnesses, not a mathematical proof.
