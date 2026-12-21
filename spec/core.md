@@ -1,17 +1,17 @@
 # Pre-Pie core: single-universe experiment
 
-This is the mathematical specification of the first prototype. A sort in this
+This is the mathematical specification of the current prototype. A sort in this
 document is a metatheoretic classification, not a term. There is neither an
 object-level large universe nor a rule treating a type as its own type.
 
 ## Syntax and contexts
 
-Core expressions are variables, declared constants, `U`, `Word`, `Pair A B`,
-`Pi ([x : A]) B`, `lambda (x) e`, and unary application `(f a)`.
+Core expressions are variables, declared constants, `U`, `Word`,
+`Pi ([x : A]) B`, `lambda (x) e`, unary application `(f a)`, and the
+three dependent-pair forms specified in [Sigma](sigma.md).
 Term ascription `(ann e A)` lets an explicitly typed term synthesize; it leaves
 no trace in the core. `Word` is an atomic type, not a commitment to word size
-or representation; `Pair` in this prototype is only a type former. No pair
-introduction or elimination rules are specified.
+or representation. `Pair` is surface syntax, not a type former in the core.
 
 A context consists of a checked signature followed by local assumptions.
 Each declaration has a fresh identity, an earlier-context type, and a checked
@@ -36,10 +36,10 @@ A type expected by checking is already well formed. These are the rules:
   forms a small type. In particular a neutral `F A` can be a small type;
   formation does not require evaluation to a primitive type.
 - An accessible variable or constant synthesizes its context type.
-- `Word ⇒ U`. `Pair A B ⇒ U` if `A ⇐ U` and `B ⇐ U`.
+- `Word ⇒ U`. See [Sigma](sigma.md) for dependent-pair rules.
 - A Pi synthesizes `U` precisely when its formation is small. A large Pi
   can annotate a term or be another Pi's domain or codomain. It cannot be
-  passed as an inhabitant of `U`. The termination fragment has no type-level
+  passed as an inhabitant of `U`. This fragment has no type-level
   variables ranging over the *large* formation class.
 - To synthesize `(f a)`, synthesize the type of `f` and normalize it
   to a Pi `([x : A]) B`; check `a ⇐ A`; return `B[a/x]`.
@@ -63,7 +63,7 @@ instantiating a Pi codomain need not produce syntax that can synthesize again
 as written. The result is an internally typed term, not another source input.
 
 For the invariant, use the declarative core judgment `Γ ⊢ t : A`: variables,
-constants, `Word`, `Pair`, and small Pi have the corresponding rules above
+constants, `Word`, and small Pi have the corresponding rules above
 without synthesis/check modes. Add the ordinary Pi introduction and
 elimination rules:
 - If `Γ ⊢ A type^s`, `Γ,x:A ⊢ B type^t` and `Γ,x:A ⊢ e : B`,
@@ -73,7 +73,8 @@ elimination rules:
 - If `Γ ⊢ t : A` and well-formed `B` is convertible to `A`, then
   `Γ ⊢ t : B`. Declarative formation uses the same small/large clauses,
   with `Γ ⊢ t : U` sufficient for small formation. This judgment does not
-  add a typing rule for `U` itself.
+  add a typing rule for `U` itself. See [Sigma](sigma.md) for the
+  declarative dependent-pair rules.
 
 The intended invariant is that source elaboration yields terms of this
 declarative judgment (or the stated formation class). Core substitutions must
@@ -90,9 +91,11 @@ directly in source requires annotating its head so it can synthesize.
 
 ## Conversion
 
-For checked terms at a common type, and for well-formed type expressions,
-conversion compares beta-delta normal forms modulo alpha. Beta substitutes a
-term for a binder in the body of a lambda application. Delta replaces a
+Declarative conversion is the equivalence generated modulo alpha by
+compatible beta, delta and split-beta. The prototype compares normal forms
+when it obtains them; see the [normalization proof boundary](sigma.md#status-of-the-metatheory). Beta substitutes a
+term for a binder in the body of a lambda application; [split-beta](sigma.md#core-rules)
+substitutes both fields for the branch binders. Delta replaces a
 transparent constant by its checked body; it never expands an opaque
 identity. Reduction is congruent underneath binders and in both positions of
 a term constructor. Ascription is erased after checking. Substitution is

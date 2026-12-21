@@ -7,7 +7,7 @@
   (define demo (read-program-file four))
   (check-equal? (program-declarations demo) '(Integer PairOf Point Twice Four))
   (check-equal? (normal-declaration demo 'Four)
-                '(Pair (Pair Word Word) (Pair Word Word)))
+                '(Sigma ((x1 : (Sigma ((x2 : Word)) Word))) (Sigma ((x3 : Word)) Word)))
   (check-true (definitionally-equal? demo 'Four '(Pair Point Point) 'U))
   (check-false (definitionally-equal? demo 'Four 'Point 'U))
   (check-equal? (declaration-type demo 'PairOf) '(Pi ((x1 : U)) U))
@@ -125,3 +125,77 @@
     (define nf (normal-expression demo term type))
     (check-equal? nf (oracle-normalize term defs) (format "~s" term))
     (check-equal? (normal-expression demo nf type) nf (format "idempotent: ~s" term))))
+
+(module+ test
+  (define p (load-string ""))
+  (define pkg '(Sigma ([T : U]) T))
+  (define id-type '(Pi ([T : U] [w : T]) T))
+  (define concrete '(ann (cons Word w) (Sigma ([T : U]) T)))
+  (check-equal? (normal-expression p `(lambda (w) (car ,concrete)) '(-> Word U))
+                '(lambda (x1) Word))
+  (check-equal? (normal-expression p `(lambda (w) (cdr ,concrete)) '(-> Word Word))
+                '(lambda (x1) x1))
+  (check-true (definitionally-equal? p `(lambda (p) (cdr p))
+                                    '(lambda (p) (split p (z (car z)) ((A x) x)))
+                                    `(Pi ([p : ,pkg]) (car p))))
+  (check-false (definitionally-equal? p '(lambda (p) p)
+                                     '(lambda (p) (pack (car p) (cdr p)))
+                                     `(-> ,pkg ,pkg)))
+  (check-true (definitionally-equal? p '(Pair Word Word) '(Σ ([_ : Word]) Word) 'U))
+  (check-true (definitionally-equal? p '(lambda (_)(Pair Word _))
+                                     '(lambda (k)(Sigma ([v : Word]) k)) '(-> U U)))
+  ;; Surface Pair now admits a large domain in formation, never at U.
+  (check-equal? (normal-expression p '(lambda (x) (car x)) '(-> (Pair U Word) U))
+                '(lambda (x1) (split x1 (x2 U) ((x3 x4) x3))))
+  (define e '(lambda (T w)
+               (split (ann (pack T w) (Sigma ([A : U]) A))
+                      (w (car w)) ((T y) y))))
+  (check-equal? (normal-expression p e id-type) '(lambda (x1) (lambda (x2) x2)))
+  (define named-fixtures
+    (list
+     (cons '(lambda (w) (split (ann (pack Word w) (Sigma ([A : U]) A))
+                               (p Word) ((x y) w))) '(-> Word Word))
+     (cons '(lambda (w) (split (ann (pack w w) (Pair Word Word))
+                               (p Word) ((w y) (split (ann (pack y w) (Pair Word Word))
+                                                       (q Word) ((y w) y))))) '(-> Word Word))
+     (cons '(lambda (p) (split p (z U) ((x y) x))) `(-> ,pkg U))
+     (cons '(lambda (T w) (split (ann (pack T w) (Sigma ([A : U]) A))
+                                  (p U) ((T y) (Pair T T))))
+           '(Pi ([T : U] [w : T]) U))))
+  (for ([fixture (in-list named-fixtures)])
+    (check-equal? (normal-expression p (car fixture) (cdr fixture))
+                  (oracle-normalize (car fixture) (hasheq))))
+  (for ([fixture (in-list
+                   (list (cons pkg 'U)
+                         (cons '(Pair U Word) 'U)
+                         (cons '(pack U Word) pkg)
+                         (cons '(pack Word Word) pkg)
+                         (cons '(pack Word Word) 'U)
+                         (cons '(car (pack Word Word)) 'U)
+                         (cons '(car Word) 'U)
+                         (cons '(lambda (p) (split p (z U) ((a a) a))) `(-> ,pkg U))
+                         (cons '(lambda (p) (split p (z a) ((a b) b))) `(-> ,pkg U))
+                         (cons '(lambda (p) (split p (z U) ((a b) z))) `(-> ,pkg U))))])
+    (check-exn exn:fail:pre-pie? (lambda () (normal-expression p (car fixture) (cdr fixture))))))
+
+(module+ test
+  ;; An arbitrary family can distinguish p from a freshly rebuilt pair.
+  ;; Dependent split works without leaking Sigma eta into conversion.
+  (define neutral-program (load-string ""))
+  (define dependent
+    '(Pi ([T : U] [F : (-> (Sigma ([A : U]) (-> A T)) U)]
+          [k : (Pi ([A : U] [y : (-> A T)]) (F (pack A y)))]
+          [p : (Sigma ([A : U]) (-> A T))])
+       (F p)))
+  (define direct '(lambda (T F k p) (split p (z (F z)) ((x y) (k x y)))))
+  (define nested
+    '(lambda (T F k p)
+       (split p (z (F z))
+         ((x y) (split (ann (pack x y) (Sigma ([A : U]) (-> A T)))
+                  (q (F q)) ((y x) (k y x)))))))
+  (check-equal? (normal-expression neutral-program direct dependent)
+                (oracle-normalize direct (hasheq)))
+  (check-true (definitionally-equal? neutral-program direct nested dependent))
+  (check-exn exn:fail:pre-pie?
+    (lambda ()
+      (normal-expression neutral-program '(lambda (T F k p) (k (car p) (cdr p))) dependent))))

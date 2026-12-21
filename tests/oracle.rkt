@@ -10,10 +10,13 @@
     [(list '-> a ... r)
      (foldr (lambda (x b) `(Pi ,(gensym 'unused) ,(surface x) ,b))
             (surface r) a)]
-    [(list 'Pi domains b)
-     (foldr (lambda (d b) `(Pi ,(first d) ,(surface (third d)) ,b))
+    [(list (and k (or 'Pi 'Sigma)) domains b)
+     (foldr (lambda (d b) `(,k ,(first d) ,(surface (third d)) ,b))
             (surface b) domains)]
-    [(list 'Pair a b) `(Pair ,(surface a) ,(surface b))]
+    [(list 'Pair a b) `(Sigma ,(gensym 'unused) ,(surface a) ,(surface b))]
+    [(list (or 'pack 'cons) a b) `(pack ,(surface a) ,(surface b))]
+    [(list 'split p (list z m) (list (list x y) b))
+     `(split ,(surface p) ,z ,(surface m) ,x ,y ,(surface b))]
     [(list 'ann e _) (surface e)]
     [(list 'lambda names b)
      (foldr (lambda (x b) `(lam ,x ,b)) (surface b) names)]
@@ -23,10 +26,16 @@
 
 (define (close t var-ref)
   (match t
-    [(list 'Pair a b) `(Pair ,(close a var-ref) ,(close b var-ref))]
-    [(list 'Pi x a b)
+    [(list 'pack a b) `(pack ,(close a var-ref) ,(close b var-ref))]
+    [(list 'split p z m x y b)
+     (define zz (gensym z))
+     (define xx (gensym x))
+     (define yy (gensym y))
+     `(split ,(close p var-ref) ,zz ,(close m (hash-set var-ref z zz))
+             ,xx ,yy ,(close b (hash-set (hash-set var-ref x xx) y yy)))]
+    [(list (and k (or 'Pi 'Sigma)) x a b)
      (define x* (gensym x))
-     `(Pi ,x* ,(close a var-ref) ,(close b (hash-set var-ref x x*)))]
+     `(,k ,x* ,(close a var-ref) ,(close b (hash-set var-ref x x*)))]
     [(list 'lam x b)
      (define x* (gensym x))
      `(lam ,x* ,(close b (hash-set var-ref x x*)))]
@@ -38,8 +47,9 @@
   ;; for the free occurrences of the binder removed by beta.
   (let rec ([t (close t (hasheq))])
     (match t
-      [(list 'Pair a b) `(Pair ,(rec a) ,(rec b))]
-      [(list 'Pi y a b) `(Pi ,y ,(rec a) ,(rec b))]
+      [(list 'pack a b) `(pack ,(rec a) ,(rec b))]
+      [(list 'split p z m x y b) `(split ,(rec p) ,z ,(rec m) ,x ,y ,(rec b))]
+      [(list (and k (or 'Pi 'Sigma)) y a b) `(,k ,y ,(rec a) ,(rec b))]
       [(list 'lam y b) `(lam ,y ,(rec b))]
       [(list 'app f a) `(app ,(rec f) ,(rec a))]
       [_ (if (eq? t x) expression t)])))
@@ -61,13 +71,20 @@
        (cond [(attempt f) => (lambda (next) `(app ,next ,a))]
              [(attempt a) => (lambda (next) `(app ,f ,next))]
              [else #f])]
-      [(list 'Pair a b)
-       (cond [(attempt a) => (lambda (next) `(Pair ,next ,b))]
-             [(attempt b) => (lambda (next) `(Pair ,a ,next))]
+      [(list 'pack a b)
+       (cond [(attempt a) => (lambda (next) `(pack ,next ,b))]
+             [(attempt b) => (lambda (next) `(pack ,a ,next))]
              [else #f])]
-      [(list 'Pi x a b)
-       (cond [(attempt a) => (lambda (next) `(Pi ,x ,next ,b))]
-             [(attempt b) => (lambda (next) `(Pi ,x ,a ,next))]
+      [(list 'split (list 'pack a b) _ _ x y k)
+       (substitute (substitute k y b) x a)]
+      [(list 'split p z m x y k)
+       (cond [(attempt p) => (lambda (next) `(split ,next ,z ,m ,x ,y ,k))]
+             [(attempt m) => (lambda (next) `(split ,p ,z ,next ,x ,y ,k))]
+             [(attempt k) => (lambda (next) `(split ,p ,z ,m ,x ,y ,next))]
+             [else #f])]
+      [(list (and k (or 'Pi 'Sigma)) x a b)
+       (cond [(attempt a) => (lambda (next) `(,k ,x ,next ,b))]
+             [(attempt b) => (lambda (next) `(,k ,x ,a ,next))]
              [else #f])]
       [(list 'lam x b)
        (cond [(attempt b) => (lambda (next) `(lam ,x ,next))] [else #f])]
@@ -87,10 +104,18 @@
   (let output ([t nf] [table (hasheq)])
     (match t
       [(list 'app f a) (list (output f table) (output a table))]
-      [(list 'Pair a b) (list 'Pair (output a table) (output b table))]
-      [(list 'Pi x a b)
+      [(list 'pack a b) (list 'pack (output a table) (output b table))]
+      [(list 'split p z m x y k)
+       (define pp (output p table))
+       (define zz (next-name))
+       (define mm (output m (hash-set table z zz)))
+       (define xx (next-name))
+       (define yy (next-name))
+       (list 'split pp (list zz mm)
+             (list (list xx yy) (output k (hash-set (hash-set table x xx) y yy))))]
+      [(list (and k (or 'Pi 'Sigma)) x a b)
        (define y (next-name))
-       (list 'Pi (list (list y ': (output a table))) (output b (hash-set table x y)))]
+       (list k (list (list y ': (output a table))) (output b (hash-set table x y)))]
       [(list 'lam x b)
        (define y (next-name))
        (list 'lambda (list y) (output b (hash-set table x y)))]

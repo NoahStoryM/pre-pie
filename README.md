@@ -14,17 +14,18 @@ raco test tests/core-test.rkt
 
 The [first example](examples/four.pp) defines `Integer`, `PairOf`, `Point`,
 `Twice`, and `Four` using ordinary definitions. In the output, `Four` has type
-`U` and normal form `(Pair (Pair Word Word) (Pair Word Word))`, i.e.
-`(Pair Point Point)` after unfolding `Point`. The test suite also queries
-conversion itself, not just the printout.
+`U` and a nested `Sigma` normal form convertible to `(Pair Point Point)`.
+`Pair` is now surface syntax for a nondependent Sigma. See the
+[dependent pair rules](spec/sigma.md), or run `racket main.rkt examples/pairs.pp`
+for large-package introduction and projection.
 
 ## Initial scope
 
 The small core has one writable universe, a separate metalevel formation
-class, Pi, lambda, application, nonrecursive definitions, opacity, and
-beta-delta conversion. Arrows and curried surface forms are syntax.
+class, Pi, lambda, application, Sigma, pack, dependent split, nonrecursive
+definitions, opacity, and beta-delta conversion. Arrows and curried surface forms are syntax.
 `Word` is an abstract primitive type and does not specify a machine layout.
-`Pair` only forms types; no product values or eliminators are claimed.
+`cons` aliases `pack`; `car` and `cdr` elaborate into dependent `split`.
 
 The first reader handles s-expressions, not a user-facing `#lang`. A future
 Racket macro/module frontend may elaborate into the same checked fragment.
