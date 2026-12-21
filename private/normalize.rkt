@@ -1,0 +1,68 @@
+#lang racket/base
+(require racket/match "core.rkt")
+(provide (struct-out exn:fail:budget) call-with-budget
+         shift instantiate weak-head normalize convertible?)
+(struct exn:fail:budget exn:fail ())
+(define fuel (make-parameter #f))
+(define (call-with-budget n thunk)
+  (parameterize ([fuel (box n)]) (thunk)))
+(define (tick!)
+  (define supply (fuel))
+  (when supply
+    (define left (unbox supply))
+    (when (zero? left)
+      (raise (exn:fail:budget "pre-pie: normalization budget exhausted (no judgment)"
+                              (current-continuation-marks))))
+    (set-box! supply (sub1 left))))
+
+(define (shift t amount [cutoff 0])
+  (let recur ([t t] [cutoff cutoff])
+    (tick!)
+    (match t
+      [(Var i) (if (>= i cutoff) (Var (+ i amount)) t)]
+      [(Pi a b) (Pi (recur a cutoff) (recur b (add1 cutoff)))]
+      [(Lam b) (Lam (recur b (add1 cutoff)))]
+      [(App f a) (App (recur f cutoff) (recur a cutoff))]
+      [(Pair a b) (Pair (recur a cutoff) (recur b cutoff))]
+      [_ t])))
+
+;; Replace the variable belonging to the removed binder. A replacement is
+;; weakened under nested binders, and variables beyond the removed binder
+;; get one index closer. The same operation instantiates a Pi and a lambda.
+(define (instantiate body replacement)
+  (let recur ([t body] [depth 0])
+    (tick!)
+    (match t
+      [(Var i) (cond [(= i depth) (shift replacement depth)]
+                     [(> i depth) (Var (sub1 i))]
+                     [else t])]
+      [(Pi a b) (Pi (recur a depth) (recur b (add1 depth)))]
+      [(Lam b) (Lam (recur b (add1 depth)))]
+      [(App f a) (App (recur f depth) (recur a depth))]
+      [(Pair a b) (Pair (recur a depth) (recur b depth))]
+      [_ t])))
+
+;; Reveal supplies closed checked bodies for transparent globals only.
+(define (weak-head t reveal)
+  (tick!)
+  (match t
+    [(Global id _) (define body (reveal id))
+                   (if body (weak-head body reveal) t)]
+    [(App f a)
+     (match (weak-head f reveal)
+       [(Lam b) (weak-head (instantiate b a) reveal)]
+       [head (App head a)])]
+    [_ t]))
+
+(define (normalize t reveal)
+  (define (walk t) (normalize t reveal))
+  (match (weak-head t reveal)
+    [(Pair a b) (Pair (walk a) (walk b))]
+    [(Pi a b) (Pi (walk a) (walk b))]
+    [(Lam b) (Lam (walk b))]
+    [(App f a) (App (walk f) (walk a))]
+    [head head]))
+
+;; Names of binders are absent, opaque atoms retain signature identities.
+(define (convertible? a b reveal)
+  (equal? (normalize a reveal) (normalize b reveal)))
