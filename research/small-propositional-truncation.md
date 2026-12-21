@@ -32,7 +32,9 @@ elimination. Compare [HoTT Book §3.7](https://homotopytypetheory.org/book/).
 
 ## What the current core does and does not establish
 
-If A already has a local isProp witness, use A and the identity.
+If A already has a local isProp witness, use A and the identity. If an
+inhabitant a₀ of A is supplied, derived Unit is another special case:
+use the constant introduction and eliminate via f(a₀), with point β by h.
 For arbitrary small A, a Church candidate is
 Π(P:Σ(X:U).isProp(X)).((A→fst(P))→fst(P)).
 It has introductions and evaluations into individual small propositions,
@@ -112,6 +114,10 @@ element of the proposition target when applicable and even validates
 point β. Two differently tagged sections with the same action are
 pointwise equal but not Id-equal. This is a semantic nonimplication
 check, not an argument against all encodings or a canonicity proof.
+In the same model, when A is a singleton, isProp(A) has at least two
+inhabitants because of the outer function tag. So the uniform claim
+isProp(isProp(A)) also fails in the η-free core, even with the candidate
+truncation. This is stronger than noting that the usual proof uses funext.
 
 A left-linear judgmental rec(box(a)) rule might admit a candidate proof
 requiring all reachable boxes to have realizing contents. It needs a
