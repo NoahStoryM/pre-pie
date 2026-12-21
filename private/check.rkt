@@ -24,7 +24,7 @@
   (and entry (binding-transparent? entry) (binding-body entry)))
 
 (define (stx-list s) (or (syntax->list s) (reject s "expected a proper list")))
-(define reserved '(U Word Pair Pi Π lambda λ -> → ann : define define-opaque))
+(define reserved '(U Word Pair Pi Π Sigma Σ pack cons split car cdr lambda λ -> → ann : define define-opaque))
 (define (name-of s)
   (define d (syntax-e s))
   (if (and (symbol? d) (not (memq d reserved)))
@@ -40,9 +40,10 @@
 ;; the trusted term is formed and introduce only unreachable fresh names.
 (define (form* s)
   (match (and (pair? (syntax-e s)) (stx-list s))
-    [(list (? (lambda (k) (memq (syntax-e k) '(Pi Π)))) groups body)
+    [(list (? (lambda (k) (memq (syntax-e k) '(Pi Π Sigma Σ))) k) groups body)
+     (define constructor (if (memq (syntax-e k) '(Pi Π)) Pi Sigma))
      (define declarations (stx-list groups))
-     (when (null? declarations) (reject s "Pi needs at least one binder"))
+     (when (null? declarations) (reject s "Pi and Sigma need at least one binder"))
      (define parsed
        (for/list ([b (in-list declarations)])
          (match (stx-list b)
@@ -51,7 +52,10 @@
             (cons x a)]
            [_ (reject b "expected [name : type]")])))
      (distinct (map car parsed))
-     (list 'pi parsed body)]
+     (list 'binder constructor parsed body)]
+    [(list (? (lambda (k) (eq? (syntax-e k) 'Pair))) a b)
+     ;; The second operand cannot refer to the fresh introduced binder.
+     (list 'binder Sigma (list (cons (datum->syntax s (gensym 'unused)) a)) b)]
     [(list (? (lambda (k) (memq (syntax-e k) '(-> →)))) items ...)
      (unless (pair? items) (reject s "arrow needs a result type"))
      (let split ([items items])
@@ -89,7 +93,7 @@
        (define-values (at as) (form a sig ctx))
        (define-values (bt bs) (check-formed rest (cons (cons (gensym) at) ctx)))
        (values (Pi at bt) (large-max as bs))]
-      [(list 'pi declarations body)
+      [(list 'binder constructor declarations body)
        (let loop ([ds declarations] [ctx ctx])
          (cond [(null? ds) (form body sig ctx)]
                [else
@@ -97,7 +101,7 @@
                 (define-values (at as) (form (cdr b) sig ctx))
                 (define-values (bt bs)
                   (loop (cdr ds) (cons (cons (syntax-e (car b)) at) ctx)))
-                (values (Pi at bt) (large-max as bs))]))]))
+                (values (constructor at bt) (large-max as bs))]))]))
   (check-formed (form* s) ctx))
 
 (define (infer s sig ctx)
@@ -116,8 +120,38 @@
     [(symbol? d) (name-of s) (infer-name s sig ctx)]
     [else
      (match (stx-list s)
-       [(list (? (lambda (k) (eq? (syntax-e k) 'Pair))) a b)
-        (values (Pair (check a (Univ) sig ctx) (check b (Univ) sig ctx)) (Univ))]
+       [(list (? (lambda (k) (memq (syntax-e k) '(pack cons)))) _ _)
+        (reject s "pack needs a Sigma type to check against")]
+       [(list (? (lambda (k) (eq? (syntax-e k) 'split))) p motive clause)
+        (define-values (scrutinee type domain range) (infer-pair p sig ctx))
+        (match* ((stx-list motive) (stx-list clause))
+          [((list z c) (list xy body))
+           (match (stx-list xy)
+             [(list x y)
+              (distinct (list x y))
+              (define-values (motive sort)
+                (form c sig (cons (cons (name-of z) type) ctx)))
+              (define expected
+                (instantiate (shift motive 2 1) (Pack (Var 1) (Var 0))))
+              (define branch
+                (check body expected sig
+                       (list* (cons (name-of y) range)
+                              (cons (name-of x) domain) ctx)))
+              (values (Split scrutinee motive branch)
+                      (instantiate motive scrutinee))]
+             [_ (reject xy "expected (first-name second-name)")])]
+          [(_ _) (reject s "expected (split pair (z motive-type) ((x y) branch))")])]
+       [(list (? (lambda (k) (memq (syntax-e k) '(car cdr))) k) p)
+        (define-values (scrutinee type domain range) (infer-pair p sig ctx))
+        (define first (project-first scrutinee domain))
+        (cond [(eq? (syntax-e k) 'car) (values first domain)]
+              [else
+               ;; Motive over z is B[car(z)/x]; preserve x while weakening B.
+               (define motive
+                 (instantiate (shift range 1 1)
+                              (project-first (Var 0) (shift domain 1))))
+               (values (Split scrutinee motive (Var 0))
+                       (instantiate range first))])]
        [(list (? (lambda (k) (eq? (syntax-e k) 'ann))) e a)
         (define-values (term sort) (form a sig ctx))
         (values (check e term sig ctx) term)]
@@ -133,6 +167,14 @@
             [_ (reject f "application operator does not have a Pi type")]))]
        [_ (reject s "expected a term or a nonempty application")])]))
 
+;; The projections elaborate to the same scoped split expression.
+(define (infer-pair s sig ctx)
+  (define-values (term type) (infer s sig ctx))
+  (match (weak-head type (reveal-of sig))
+    [(Sigma domain range) (values term type domain range)]
+    [_ (reject s "scrutinee does not have a Sigma type")]))
+(define (project-first p domain) (Split p (shift domain 1) (Var 1)))
+
 (define (check s expected sig ctx)
   (match (and (pair? (syntax-e s)) (stx-list s))
     [(list (? (lambda (k) (memq (syntax-e k) '(lambda λ)))) names body)
@@ -147,6 +189,12 @@
                  (Lam (loop (cdr args) range
                             (cons (cons (syntax-e (car args)) domain) ctx)))]
                 [_ (reject (car args) "lambda requires a Pi type")])]))]
+    [(list (? (lambda (k) (memq (syntax-e k) '(pack cons)))) a b)
+     (match (weak-head expected (reveal-of sig))
+       [(Sigma domain range)
+        (define first (check a domain sig ctx))
+        (Pack first (check b (instantiate range first) sig ctx))]
+       [_ (reject s "pack requires a Sigma type")])]
     [_
      (define-values (term actual) (infer s sig ctx))
      (unless (convertible? actual expected (reveal-of sig))

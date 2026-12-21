@@ -21,9 +21,13 @@
     (match t
       [(Var i) (if (>= i cutoff) (Var (+ i amount)) t)]
       [(Pi a b) (Pi (recur a cutoff) (recur b (add1 cutoff)))]
+      [(Sigma a b) (Sigma (recur a cutoff) (recur b (add1 cutoff)))]
+      [(Split p m k) (Split (recur p cutoff)
+                            (recur m (add1 cutoff))
+                            (recur k (+ cutoff 2)))]
       [(Lam b) (Lam (recur b (add1 cutoff)))]
       [(App f a) (App (recur f cutoff) (recur a cutoff))]
-      [(Pair a b) (Pair (recur a cutoff) (recur b cutoff))]
+      [(Pack a b) (Pack (recur a cutoff) (recur b cutoff))]
       [_ t])))
 
 ;; Replace the variable belonging to the removed binder. A replacement is
@@ -37,9 +41,13 @@
                      [(> i depth) (Var (sub1 i))]
                      [else t])]
       [(Pi a b) (Pi (recur a depth) (recur b (add1 depth)))]
+      [(Sigma a b) (Sigma (recur a depth) (recur b (add1 depth)))]
+      [(Split p m k) (Split (recur p depth)
+                            (recur m (add1 depth))
+                            (recur k (+ depth 2)))]
       [(Lam b) (Lam (recur b (add1 depth)))]
       [(App f a) (App (recur f depth) (recur a depth))]
-      [(Pair a b) (Pair (recur a depth) (recur b depth))]
+      [(Pack a b) (Pack (recur a depth) (recur b depth))]
       [_ t])))
 
 ;; Reveal supplies closed checked bodies for transparent globals only.
@@ -52,12 +60,19 @@
      (match (weak-head f reveal)
        [(Lam b) (weak-head (instantiate b a) reveal)]
        [head (App head a)])]
+    [(Split p m k)
+     (match (weak-head p reveal)
+       ;; Keep x in scope while substituting for y, then remove x.
+       [(Pack a b) (weak-head (instantiate (instantiate k (shift b 1)) a) reveal)]
+       [head (Split head m k)])]
     [_ t]))
 
 (define (normalize t reveal)
   (define (walk t) (normalize t reveal))
   (match (weak-head t reveal)
-    [(Pair a b) (Pair (walk a) (walk b))]
+    [(Sigma a b) (Sigma (walk a) (walk b))]
+    [(Pack a b) (Pack (walk a) (walk b))]
+    [(Split p m k) (Split (walk p) (walk m) (walk k))]
     [(Pi a b) (Pi (walk a) (walk b))]
     [(Lam b) (Lam (walk b))]
     [(App f a) (App (walk f) (walk a))]
