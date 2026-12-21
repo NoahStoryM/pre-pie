@@ -1,0 +1,32 @@
+; Appended to ../executable/classifier.pp in a temporary checking unit.
+; Mutation probe, not a second definition of the original algorithm.
+(: MutSpec (-> Select Label U))
+(define (MutSpec x y) (Id Label (x tag0 tag1) y))
+(: mutated (-> Select Label))
+(define (mutated x) (x (x tag0 tag1) tag1))
+(: MutExact (-> Select Label U))
+(define (MutExact x y) (Id Label (x (x tag0 tag1) tag1) y))
+(: mutated-ok (Pi ([x : Select]) (MutExact x (mutated x))))
+(define-opaque mutated-ok (lambda (x) refl))
+(: mutant-left (MutSpec input0 (mutated input0)))
+(define mutant-left refl)
+(: mutant-right (MutSpec input1 (mutated input1)))
+(define mutant-right refl)
+
+(: blocked-J (-> Select Label))
+(define (blocked-J x) (J (correct x) (y q Label) (classify x)))
+(: blocked-J-ok (Pi ([x : Select]) (Spec x (blocked-J x))))
+(define (blocked-J-ok x)
+  (J (correct x)
+     (y q (Spec x (J q (v r Label) (classify x))))
+     refl))
+
+; A checked-but-sealed rec-shaped operation, not a truncation implementation.
+(: IdF (-> U U))
+(define (IdF A) A)
+(: sealed-rec (Pi ([A : U] [C : U]) (-> (IsProp C) (-> A C) (IdF A) C)))
+(define-opaque (sealed-rec A C h f a) (f a))
+(: blocked-rec (-> Select Label))
+(define (blocked-rec x) (from-proof IdF sealed-rec x (answer x)))
+(: blocked-rec-ok (Pi ([x : Select]) (Spec x (blocked-rec x))))
+(define (blocked-rec-ok x) (from-proof-correct IdF sealed-rec x (answer x)))
