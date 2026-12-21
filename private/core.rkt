@@ -2,6 +2,7 @@
 (require racket/match)
 (provide (struct-out Var) (struct-out Global) (struct-out Univ) (struct-out Word)
          (struct-out Sigma) (struct-out Pack) (struct-out Split) (struct-out Pi) (struct-out Lam) (struct-out App)
+         (struct-out Id) (struct-out Refl) (struct-out J)
          core->datum)
 ;; Only the elaborator constructs checked terms. Indices count surrounding
 ;; binders, innermost first; a global is an atom from the signature's namespace.
@@ -13,6 +14,10 @@
 (struct Pack (first second) #:transparent)
 ;; Motive binds the scrutinee; branch binds first then second.
 (struct Split (scrutinee motive branch) #:transparent)
+(struct Id (carrier left right) #:transparent)
+(struct Refl () #:transparent)
+;; The right endpoint and proof bind, in that order, only in the motive.
+(struct J (proof motive branch) #:transparent)
 (struct Pi (domain codomain) #:transparent)
 (struct Lam (body) #:transparent)
 (struct App (operator operand) #:transparent)
@@ -23,7 +28,7 @@
     (match t
       [(Global _ name) (hash-set! globals name #t)]
       [(or (Sigma a b) (Pack a b) (Pi a b) (App a b)) (visit a) (visit b)]
-      [(Split p m k) (visit p) (visit m) (visit k)]
+      [(or (Split p m k) (Id p m k) (J p m k)) (visit p) (visit m) (visit k)]
       [(Lam b) (visit b)]
       [_ (void)]))
   (define serial 0)
@@ -37,6 +42,13 @@
       [(Global _ name) name]
       [(Univ) 'U]
       [(Word) 'Word]
+      [(Refl) 'refl]
+      [(Id a l r) (list 'Id (print a names) (print l names) (print r names))]
+      [(J p m k)
+       (define pp (print p names))
+       (define y (new-name))
+       (define q (new-name))
+       (list 'J pp (list y q (print m (list* q y names))) (print k names))]
       [(or (Pi a b) (Sigma a b))
        (define x (new-name))
        (list (if (Pi? t) 'Pi 'Sigma) (list (list x ': (print a names)))

@@ -24,7 +24,7 @@
   (and entry (binding-transparent? entry) (binding-body entry)))
 
 (define (stx-list s) (or (syntax->list s) (reject s "expected a proper list")))
-(define reserved '(U Word Pair Pi Π Sigma Σ pack cons split car cdr lambda λ -> → ann : define define-opaque))
+(define reserved '(U Word Pair Pi Π Sigma Σ pack cons split car cdr Id refl J lambda λ -> → ann : define define-opaque))
 (define (name-of s)
   (define d (syntax-e s))
   (if (and (symbol? d) (not (memq d reserved)))
@@ -56,6 +56,8 @@
     [(list (? (lambda (k) (eq? (syntax-e k) 'Pair))) a b)
      ;; The second operand cannot refer to the fresh introduced binder.
      (list 'binder Sigma (list (cons (datum->syntax s (gensym 'unused)) a)) b)]
+    [(list (? (lambda (k) (eq? (syntax-e k) 'Id))) a l r)
+     (list 'identity a l r)]
     [(list (? (lambda (k) (memq (syntax-e k) '(-> →)))) items ...)
      (unless (pair? items) (reject s "arrow needs a result type"))
      (let split ([items items])
@@ -81,6 +83,9 @@
   (define (check-formed parts ctx)
     (match parts
       [(list 'tail t) (form t sig ctx)]
+      [(list 'identity a l r)
+       (define-values (carrier sort) (form a sig ctx))
+       (values (Id carrier (check l carrier sig ctx) (check r carrier sig ctx)) sort)]
       [(list 'again t)
        (cond
          [(eq? (syntax-e t) 'U) (values (Univ) 'large)]
@@ -117,11 +122,27 @@
   (cond
     [(eq? d 'Word) (values (Word) (Univ))]
     [(eq? d 'U) (reject s "U is a large type, not an inhabitant of U")]
+    [(eq? d 'refl) (reject s "refl needs an Id type to check against")]
     [(symbol? d) (name-of s) (infer-name s sig ctx)]
     [else
      (match (stx-list s)
        [(list (? (lambda (k) (memq (syntax-e k) '(pack cons)))) _ _)
         (reject s "pack needs a Sigma type to check against")]
+       [(list (? (lambda (k) (eq? (syntax-e k) 'J))) q motive k)
+        (define-values (proof type) (infer q sig ctx))
+        (match (weak-head type (reveal-of sig))
+          [(Id a left right)
+           (match (stx-list motive)
+             [(list y p c)
+              (distinct (list y p))
+              (define p-type (Id (shift a 1) (shift left 1) (Var 0)))
+              (define-values (motive sort)
+                (form c sig (list* (cons (name-of p) p-type)
+                                   (cons (name-of y) a) ctx)))
+              (define branch (check k (instantiate-two motive left (Refl)) sig ctx))
+              (values (J proof motive branch) (instantiate-two motive right proof))]
+             [_ (reject motive "expected (endpoint-name proof-name motive-type)")])]
+          [_ (reject q "J scrutinee does not have an Id type")])]
        [(list (? (lambda (k) (eq? (syntax-e k) 'split))) p motive clause)
         (define-values (scrutinee type domain range) (infer-pair p sig ctx))
         (match* ((stx-list motive) (stx-list clause))
@@ -195,6 +216,13 @@
         (define first (check a domain sig ctx))
         (Pack first (check b (instantiate range first) sig ctx))]
        [_ (reject s "pack requires a Sigma type")])]
+    [_ #:when (eq? (syntax-e s) 'refl)
+     (match (weak-head expected (reveal-of sig))
+       [(Id _ left right)
+        (unless (convertible? left right (reveal-of sig))
+          (reject s "refl requires definitionally equal endpoints"))
+        (Refl)]
+       [_ (reject s "refl requires an Id type")])]
     [_
      (define-values (term actual) (infer s sig ctx))
      (unless (convertible? actual expected (reveal-of sig))

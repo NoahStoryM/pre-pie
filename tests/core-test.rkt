@@ -199,3 +199,98 @@
   (check-exn exn:fail:pre-pie?
     (lambda ()
       (normal-expression neutral-program '(lambda (T F k p) (k (car p) (cdr p))) dependent))))
+
+(define-runtime-path identity-example "../examples/identity.pp")
+(module+ test
+  (define identity-program (read-program-file identity-example))
+  (define id-empty (load-string ""))
+  (check-equal? (normal-declaration identity-program 'unit-beta) 'refl)
+  (check-equal? (normal-declaration identity-program 'unit-large-beta) 'Word)
+  (check-equal? (normal-declaration identity-program 'tuple3-first) '(lambda (x1) x1))
+  (check-equal? (normal-declaration identity-program 'closed-neutral)
+                '(J sealed (x1 x2 U) Word))
+  (check-false (definitionally-equal? identity-program 'closed-neutral 'Word 'U))
+  (check-true (definitionally-equal? identity-program 'Tuple0 'Null 'U))
+  (check-true (definitionally-equal? identity-program 'Tuple1 '(Pair A Null) 'U))
+  (check-false (definitionally-equal? identity-program 'Tuple1 'A 'U))
+  (check-true (definitionally-equal? identity-program 'Tuple3
+                                   '(Pair Word (Pair A (Pair Null Null))) 'U))
+  (check-equal? (normal-expression identity-program
+                 '(universe-transport Word refl) '(-> Word Word)) '(lambda (x1) x1))
+  (check-equal? (normal-expression identity-program
+                 '(lambda (w) (sym Word w w refl))
+                 '(Pi ([w : Word]) (Id Word w w))) '(lambda (x1) refl))
+  (check-equal? (normal-expression identity-program
+                 '(lambda (w) (trans Word w w w refl refl))
+                 '(Pi ([w : Word]) (Id Word w w))) '(lambda (x1) refl))
+  (check-equal? (normal-expression identity-program
+                 '(lambda (w) (cong Word Word (lambda (x) x) w w refl))
+                 '(Pi ([w : Word]) (Id Word w w))) '(lambda (x1) refl))
+  (check-equal? (normal-expression identity-program
+                 '(lambda (w) (dependent-cong Word (lambda (x) (Id Word x x))
+                                  (lambda (x) refl) w w refl))
+                 '(Pi ([w : Word]) (Id (Id Word w w) refl refl))) '(lambda (x1) refl))
+  (check-false (definitionally-equal? id-empty '(lambda (w p) p) '(lambda (w p) refl)
+                '(Pi ([w : Word] [p : (Id Word w w)]) (Id Word w w))))
+  (check-equal? (normal-expression id-empty 'refl '(Id U Word Word)) 'refl)
+  (define proof-family-type
+    '(Pi ([w : Word] [q : (Id Word w w)]) (Id (Id Word w w) q q)))
+  (define proof-family
+    '(lambda (w q) (J q (y p (Id (Id Word w y) p p)) refl)))
+  (check-equal? (normal-expression id-empty proof-family proof-family-type)
+    '(lambda (x1) (lambda (x2) (J x2 (x3 x4 (Id (Id Word x1 x3) x4 x4)) refl))))
+  (define cases
+    (list
+     (cons proof-family proof-family-type)
+     (cons 'closed-neutral 'U)
+     (cons '(lambda (a b q w) (J q (a b a) w))
+           '(Pi ([A : U] [B : U] [q : (Id U A B)] [w : A]) B))
+     (cons '(lambda (w q) (J q (a p (Id Word ((ann (lambda (w) w) (-> Word Word)) a) a))
+                                  ((ann (lambda (w) refl) (Pi ([w : Word]) (Id Word w w))) w)))
+           '(Pi ([w : Word] [q : (Id Word w w)]) (Id Word w w)))
+     (cons '(lambda (w q) (J ((ann (lambda (q) q) (-> (Id Word w w) (Id Word w w))) q)
+                                  (w q Word) w))
+           '(Pi ([w : Word] [q : (Id Word w w)]) Word))
+     (cons '(lambda (w) (J (ann refl (Id Word w w)) (w p Word) w)) '(-> Word Word))
+     (cons '(lambda (X q) (J q (Y p U) (Pair X Word)))
+           '(Pi ([X : U] [q : (Id U X X)]) U))
+     (cons '(Id ((ann (lambda (A) A) (-> U U)) (-> Word Word))
+                (ann (lambda (x) x) (-> Word Word))
+                (ann (lambda (x) x) (-> Word Word))) 'U)))
+  (define oracle-globals (program->oracle '((define closed-neutral (J sealed (X p U) Word)))))
+  (for ([fixture (in-list cases)])
+    (check-equal? (normal-expression identity-program (car fixture) (cdr fixture))
+                  (oracle-normalize (car fixture) oracle-globals) (format "~s" (car fixture))))
+  (for ([fixture
+         (in-list
+          (list (cons 'refl 'Word)
+                (cons '(Id U Word Word) 'U)
+                (cons 'refl '(Id U U U))
+                (cons '(Id refl Word Word) 'U)
+                (cons '(lambda (a b) refl) '(Pi ([a : Word] [b : Word]) (Id Word a b)))
+                (cons '(lambda (a b p) a) '(Pi ([a : Word] [b : Word] [p : (Id Word a b)]) (Id Word b b)))
+                (cons '(lambda (a b p) refl) '(Pi ([a : Word] [b : Word] [p : (Id Word a b)]) (Id Word a b)))
+                (cons '(J refl (x p U) Word) 'U)
+                (cons '(J Word (x p U) Word) 'U)
+                (cons '(J sealed (x x U) Word) 'U)
+                (cons '(J sealed (x p U) x) 'U)
+                (cons '(J sealed (x p x) Word) 'Word)
+                (cons '(J sealed (x p U) U) 'U)))])
+    (check-exn exn:fail:pre-pie?
+      (lambda () (normal-expression identity-program (car fixture) (cdr fixture)))
+      (format "~s" (car fixture)))))
+
+(module+ test
+  (define unit-defs
+    (call-with-input-file identity-example
+      (lambda (in)
+        (program->oracle
+         (let loop ()
+           (define datum (read in))
+           (if (eof-object? datum) '() (cons datum (loop))))))))
+  ;; Exercise the independent model through both split and J.
+  (for ([name '(unit-beta unit-large-beta tuple0 tuple1 tuple3)])
+    (check-equal? (normal-declaration identity-program name)
+                  (oracle-normalize name unit-defs)))
+  (check-false (definitionally-equal? identity-program
+                 '(lambda (u) u) '(lambda (u) null) '(-> Null Null))))
