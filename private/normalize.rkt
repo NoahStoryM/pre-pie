@@ -1,7 +1,7 @@
 #lang racket/base
 (require racket/match "core.rkt")
 (provide (struct-out exn:fail:budget) call-with-budget
-         shift instantiate weak-head normalize convertible?)
+         shift instantiate instantiate-two weak-head normalize convertible?)
 (struct exn:fail:budget exn:fail ())
 (define fuel (make-parameter #f))
 (define (call-with-budget n thunk)
@@ -25,6 +25,8 @@
       [(Split p m k) (Split (recur p cutoff)
                             (recur m (add1 cutoff))
                             (recur k (+ cutoff 2)))]
+      [(Id a l r) (Id (recur a cutoff) (recur l cutoff) (recur r cutoff))]
+      [(J p m k) (J (recur p cutoff) (recur m (+ cutoff 2)) (recur k cutoff))]
       [(Lam b) (Lam (recur b (add1 cutoff)))]
       [(App f a) (App (recur f cutoff) (recur a cutoff))]
       [(Pack a b) (Pack (recur a cutoff) (recur b cutoff))]
@@ -45,10 +47,17 @@
       [(Split p m k) (Split (recur p depth)
                             (recur m (add1 depth))
                             (recur k (+ depth 2)))]
+      [(Id a l r) (Id (recur a depth) (recur l depth) (recur r depth))]
+      [(J p m k) (J (recur p depth) (recur m (+ depth 2)) (recur k depth))]
       [(Lam b) (Lam (recur b (add1 depth)))]
       [(App f a) (App (recur f depth) (recur a depth))]
       [(Pack a b) (Pack (recur a depth) (recur b depth))]
       [_ t])))
+
+;; Simultaneously instantiate x then y in the telescope x,y; neither
+;; replacement lives under the telescope or refers to the removed binders.
+(define (instantiate-two body x y)
+  (instantiate (instantiate body (shift y 1)) x))
 
 ;; Reveal supplies closed checked bodies for transparent globals only.
 (define (weak-head t reveal)
@@ -62,9 +71,12 @@
        [head (App head a)])]
     [(Split p m k)
      (match (weak-head p reveal)
-       ;; Keep x in scope while substituting for y, then remove x.
-       [(Pack a b) (weak-head (instantiate (instantiate k (shift b 1)) a) reveal)]
+       [(Pack a b) (weak-head (instantiate-two k a b) reveal)]
        [head (Split head m k)])]
+    [(J p m k)
+     (match (weak-head p reveal)
+       [(Refl) (weak-head k reveal)]
+       [head (J head m k)])]
     [_ t]))
 
 (define (normalize t reveal)
@@ -73,6 +85,8 @@
     [(Sigma a b) (Sigma (walk a) (walk b))]
     [(Pack a b) (Pack (walk a) (walk b))]
     [(Split p m k) (Split (walk p) (walk m) (walk k))]
+    [(Id a l r) (Id (walk a) (walk l) (walk r))]
+    [(J p m k) (J (walk p) (walk m) (walk k))]
     [(Pi a b) (Pi (walk a) (walk b))]
     [(Lam b) (Lam (walk b))]
     [(App f a) (App (walk f) (walk a))]

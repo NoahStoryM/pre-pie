@@ -17,6 +17,8 @@
     [(list (or 'pack 'cons) a b) `(pack ,(surface a) ,(surface b))]
     [(list 'split p (list z m) (list (list x y) b))
      `(split ,(surface p) ,z ,(surface m) ,x ,y ,(surface b))]
+    [(list 'Id a l r) (list 'Id (surface a) (surface l) (surface r))]
+    [(list 'J p (list y q m) k) (list 'J (surface p) y q (surface m) (surface k))]
     [(list 'ann e _) (surface e)]
     [(list 'lambda names b)
      (foldr (lambda (x b) `(lam ,x ,b)) (surface b) names)]
@@ -26,6 +28,12 @@
 
 (define (close t var-ref)
   (match t
+    [(list 'Id a l r) (list 'Id (close a var-ref) (close l var-ref) (close r var-ref))]
+    [(list 'J p y q m k)
+     (define yy (gensym y))
+     (define qq (gensym q))
+     (list 'J (close p var-ref) yy qq (close m (hash-set (hash-set var-ref y yy) q qq))
+           (close k var-ref))]
     [(list 'pack a b) `(pack ,(close a var-ref) ,(close b var-ref))]
     [(list 'split p z m x y b)
      (define zz (gensym z))
@@ -47,6 +55,8 @@
   ;; for the free occurrences of the binder removed by beta.
   (let rec ([t (close t (hasheq))])
     (match t
+      [(list 'Id a l r) (list 'Id (rec a) (rec l) (rec r))]
+      [(list 'J p y q m k) (list 'J (rec p) y q (rec m) (rec k))]
       [(list 'pack a b) `(pack ,(rec a) ,(rec b))]
       [(list 'split p z m x y b) `(split ,(rec p) ,z ,(rec m) ,x ,y ,(rec b))]
       [(list (and k (or 'Pi 'Sigma)) y a b) `(,k ,y ,(rec a) ,(rec b))]
@@ -67,6 +77,17 @@
   (define (attempt t)
     (match t
       [(list 'app (list 'lam x b) a) (substitute b x a)]
+      [(list 'Id a l r)
+       (cond [(attempt a) => (lambda (next) (list 'Id next l r))]
+             [(attempt l) => (lambda (next) (list 'Id a next r))]
+             [(attempt r) => (lambda (next) (list 'Id a l next))]
+             [else #f])]
+      [(list 'J 'refl _ _ _ k) k]
+      [(list 'J p y q m k)
+       (cond [(attempt p) => (lambda (next) (list 'J next y q m k))]
+             [(attempt m) => (lambda (next) (list 'J p y q next k))]
+             [(attempt k) => (lambda (next) (list 'J p y q m next))]
+             [else #f])]
       [(list 'app f a)
        (cond [(attempt f) => (lambda (next) `(app ,next ,a))]
              [(attempt a) => (lambda (next) `(app ,f ,next))]
@@ -104,6 +125,13 @@
   (let output ([t nf] [table (hasheq)])
     (match t
       [(list 'app f a) (list (output f table) (output a table))]
+      [(list 'Id a l r) (list 'Id (output a table) (output l table) (output r table))]
+      [(list 'J p y q m k)
+       (define pp (output p table))
+       (define yy (next-name))
+       (define qq (next-name))
+       (list 'J pp (list yy qq (output m (hash-set (hash-set table y yy) q qq)))
+             (output k table))]
       [(list 'pack a b) (list 'pack (output a table) (output b table))]
       [(list 'split p z m x y k)
        (define pp (output p table))

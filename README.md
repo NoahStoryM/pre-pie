@@ -22,10 +22,12 @@ for large-package introduction and projection.
 ## Initial scope
 
 The small core has one writable universe, a separate metalevel formation
-class, Pi, lambda, application, Sigma, pack, dependent split, nonrecursive
-definitions, opacity, and beta-delta conversion. Arrows and curried surface forms are syntax.
+class, Pi, lambda, application, Sigma, pack, dependent split, Id, refl, based J,
+nonrecursive definitions, opacity, and beta-delta conversion. Arrows and curried surface forms are syntax.
 `Word` is an abstract primitive type and does not specify a machine layout.
 `cons` aliases `pack`; `car` and `cdr` elaborate into dependent `split`.
+See [Id and J](spec/identity.md) and run `racket main.rkt examples/identity.pp`
+for derived transport, dependent congruence, and unit elimination.
 
 The first reader handles s-expressions, not a user-facing `#lang`. A future
 Racket macro/module frontend may elaborate into the same checked fragment.

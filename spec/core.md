@@ -8,7 +8,8 @@ object-level large universe nor a rule treating a type as its own type.
 
 Core expressions are variables, declared constants, `U`, `Word`,
 `Pi ([x : A]) B`, `lambda (x) e`, unary application `(f a)`, and the
-three dependent-pair forms specified in [Sigma](sigma.md).
+three dependent-pair forms specified in [Sigma](sigma.md), and the three
+identity forms in [Id and J](identity.md).
 Term ascription `(ann e A)` lets an explicitly typed term synthesize; it leaves
 no trace in the core. `Word` is an atomic type, not a commitment to word size
 or representation. `Pair` is surface syntax, not a type former in the core.
@@ -36,7 +37,8 @@ A type expected by checking is already well formed. These are the rules:
   forms a small type. In particular a neutral `F A` can be a small type;
   formation does not require evaluation to a primitive type.
 - An accessible variable or constant synthesizes its context type.
-- `Word ⇒ U`. See [Sigma](sigma.md) for dependent-pair rules.
+- `Word ⇒ U`. See [Sigma](sigma.md) and [Id and J](identity.md) for
+  their formation, introduction and elimination rules.
 - A Pi synthesizes `U` precisely when its formation is small. A large Pi
   can annotate a term or be another Pi's domain or codomain. It cannot be
   passed as an inhabitant of `U`. This fragment has no type-level
@@ -74,7 +76,7 @@ elimination rules:
   `Γ ⊢ t : B`. Declarative formation uses the same small/large clauses,
   with `Γ ⊢ t : U` sufficient for small formation. This judgment does not
   add a typing rule for `U` itself. See [Sigma](sigma.md) for the
-  declarative dependent-pair rules.
+  declarative dependent-pair rules and [Id and J](identity.md) for identity rules.
 
 The intended invariant is that source elaboration yields terms of this
 declarative judgment (or the stated formation class). Core substitutions must
@@ -92,13 +94,13 @@ directly in source requires annotating its head so it can synthesize.
 ## Conversion
 
 Declarative conversion is the equivalence generated modulo alpha by
-compatible beta, delta and split-beta. The prototype compares normal forms
-when it obtains them; see the [normalization proof boundary](sigma.md#status-of-the-metatheory). Beta substitutes a
+compatible lambda beta, delta, split-beta and J-beta. The prototype compares normal forms
+when it obtains them; see the [Id proof boundary](../research/id-based-j.md#full-contextual-strong-normalization). Lambda beta substitutes a
 term for a binder in the body of a lambda application; [split-beta](sigma.md#core-rules)
-substitutes both fields for the branch binders. Delta replaces a
+substitutes both fields for the branch binders. [J-beta](identity.md)
+returns the branch only on an actual refl proof. Delta replaces a
 transparent constant by its checked body; it never expands an opaque
-identity. Reduction is congruent underneath binders and in both positions of
-a term constructor. Ascription is erased after checking. Substitution is
+identity. Reduction is congruent underneath binders and in every term component. Ascription is erased after checking. Substitution is
 capture-avoiding, including placement under nested Pi codomains and lambda
 bodies. The arrow uses a fresh inaccessible binder.
 
