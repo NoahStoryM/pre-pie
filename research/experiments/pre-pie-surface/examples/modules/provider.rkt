@@ -1,0 +1,10 @@
+#lang pre-pie
+(provide Exposed Hidden choose)
+(: Anchor U)
+(define Anchor (-> Word Word))
+(: Exposed U)
+(define Exposed Anchor)
+(: Hidden U)
+(define-opaque Hidden Anchor)
+(: choose (-> Word Word Word))
+(define (choose x y) x)
