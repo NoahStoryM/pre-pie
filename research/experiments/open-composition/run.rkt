@@ -1,0 +1,195 @@
+#lang racket/base
+(require racket/cmdline racket/file racket/list racket/match racket/port
+         racket/runtime-path racket/string racket/system
+         pre-racket pre-racket/eval "../product-layout/lower.rkt"
+         (only-in "../../../main.rkt" read-program definitionally-equal?))
+
+(define-runtime-path layout "../product-layout/layout.pp")
+(define-runtime-path stages "stages.pp")
+(define out (command-line #:args (out) out))
+(make-directory* out)
+(define (same! who actual expected)
+  (unless (equal? actual expected)
+    (error who "expected ~s, got ~s" expected actual)))
+(define (tool name)
+  (or (find-executable-path name) (error 'replay "tool missing: ~a" name)))
+(define (run-tool command . args)
+  (unless (apply system* command args)
+    (error 'replay "tool failed: ~a" command)))
+
+(define (Ty source-type)
+  (match source-type
+    ['Word 'i32]
+    ['Null '(List)]
+    [(list 'Pair a b) (list 'List (Ty a) (Ty b))]
+    [_ (error 'shape "unrepresented shape: ~s" source-type)]))
+(define (arity t)
+  (match t
+    ['Word 1]
+    ['Null 0]
+    [(list 'Pair a b) (+ (arity a) (arity b))]
+    [_ (error 'shape "unrepresented shape: ~s" t)]))
+;; This ordered pairing operation builds both nested expressions and patterns.
+(define (nest t leaves)
+  (same! 'arity (length leaves) (arity t))
+  (match t
+    ['Word (car leaves)]
+    ['Null '(list)]
+    [(list 'Pair a b)
+     (split-at/form a b leaves)]))
+(define (split-at/form a b leaves)
+  (define-values (left right) (split-at leaves (arity a)))
+  (list 'list (nest a left) (nest b right)))
+
+(define (leaf-names prefix n)
+  (for/list ([i (in-range n)]) (string->symbol (format "~a~a" prefix i))))
+(define (channel n) (cons 'Values (make-list n 'i32)))
+(define (source-file stem ds)
+  (define file (build-path out (string-append stem ".rkt")))
+  (call-with-output-file file #:exists 'truncate/replace
+    (lambda (port)
+      (displayln "#lang pre-racket/base" port)
+      (for ([d ds]) (write d port) (newline port))))
+  file)
+(define (run-target stem ds expected)
+  (source-file stem ds)
+  (define sd (map (lambda (d) (datum->syntax #f d)) ds))
+  (define c (compile-pre-racket-checked sd #:tier 'base))
+  (same! 'path-a (eval-pre-racket-export c 'probe) (eval-ok expected))
+  (for/list ([opt? '(#f #t)])
+    (define basename (string-append stem (if opt? "-opt" "-unopt")))
+    (define wat (build-path out (string-append basename ".wat")))
+    (define wasm (build-path out (string-append basename ".wasm")))
+    (define text (compile-pre-racket sd #:tier 'base #:opt? opt?))
+    (display-to-file text wat #:exists 'truncate/replace)
+    (run-tool (tool "wat2wasm") wat "-o" wasm)
+    (run-tool (tool "wasm-validate") wasm)
+    (define observed (open-output-string))
+    (parameterize ([current-output-port observed])
+      (run-tool (tool "wasm-interp") wasm "--run-all-exports"))
+    (same! 'wasm
+           (string-trim (get-output-string observed))
+           (string-trim
+            (string-append "probe() => "
+             (string-join
+              (map (lambda (v) (format "i32:~a" (bitwise-and v #xffffffff))) expected) ", "))))
+    (list text (file->bytes wasm))))
+
+(struct arrow (name src dst) #:transparent)
+(define L '(Pair Word (Pair Word Word)))
+(define R '(Pair (Pair Word Word) Word))
+(define NL '(Pair (Pair Word (Pair Null Word)) Word))
+(define NR '(Pair Word (Pair (Pair Null Word) Word)))
+(define UN '(Pair Null Word))
+(define id (arrow 'id-left L L))
+(define swap (arrow 'swap L R))
+(define unswap (arrow 'unswap R L))
+(define dup (arrow 'duplicate 'Word L))
+(define arrange (arrow 'arrange R NL))
+(define assoc (arrow 'associate NL NR))
+(define pick (arrow 'pick R 'Word))
+(define intro (arrow 'left-intro 'Word UN))
+(define unit (arrow 'left-unit UN 'Word))
+(define WN '(Pair Word Null))
+(define r-intro (arrow 'right-intro 'Word WN))
+(define r-unit (arrow 'right-unit WN 'Word))
+(define force-unit (arrow 'forced-unit 'Null 'Null))
+(define discard-unit (arrow 'unit-only 'Null 'Null))
+(define iz (arrow 'id-unit 'Null 'Null))
+(define header (string-append (file->string layout) "\n" (file->string stages)))
+(define source (read-program (open-input-string header)))
+(define (validate-edges arrows)
+  (for ([f arrows] [g (cdr arrows)])
+    (unless (definitionally-equal? source (arrow-dst f) (arrow-src g) 'U)
+      (error 'composition "incompatible boundary ~a -> ~a" (arrow-name f) (arrow-name g)))))
+(define (chain fs x)
+  (for/fold ([v x]) ([f fs]) (list f v)))
+(define (certificate a witness)
+  (match-define (arrow f A B) a)
+  `((: ,witness (Pi ([v : ,A]) (Id ,B (,f v) (,f v))))
+    (define (,witness v) refl)))
+(define (target-decl a name slots)
+  (match-define (arrow _ A B) a)
+  (define vars (leaf-names "i" (arity A)))
+  `((: ,name (→ ,(Ty A) ,(Ty B)))
+    (define (,name v)
+      (match-define ,(nest A vars) v)
+      ,(nest B (map (lambda (i) (list-ref vars i)) slots)))))
+(define (probe-decl a fs xs)
+  (match-define (arrow _ A B) a)
+  (define vars (leaf-names "o" (arity B)))
+  `((: probe (→ ,(channel (arity B))))
+    (define (probe)
+      (match-define ,(nest B vars) ,(chain fs (nest A xs)))
+      (values ,@vars))
+    (provide probe)))
+(define (lower path a witness)
+  (match-define (arrow f A B) a)
+  (define-values (n m slots) (compile-export path f A B f witness))
+  (same! 'in-width n (arity A))
+  (same! 'out-width m (arity B))
+  slots)
+(define (run-case label fs inputs oracle)
+  (define A (arrow-src (car fs)))
+  (define B (arrow-dst (last fs)))
+  (define whole (arrow 'whole A B))
+  (define witnesses (leaf-names "witness" (length fs)))
+  (define pieces (leaf-names "piece" (length fs)))
+  (define path (build-path out (string-append label ".pp")))
+  (validate-edges fs)
+  (call-with-output-file path #:exists 'truncate/replace
+    (lambda (o)
+      (displayln header o)
+      (for ([d (append `((: whole (-> ,A ,B))
+                         (define (whole v) ,(chain (map arrow-name fs) 'v)))
+                       (certificate whole 'whole-witness)
+                       (append-map certificate fs witnesses))])
+        (write d o) (newline o))))
+  ;; Gate individual arrows even if whole-term normalization could discard one.
+  (define components (map (lambda (f w) (lower path f w)) fs witnesses))
+  (define slots (lower path whole 'whole-witness))
+  (same! 'source-composite slots oracle)
+  (define combined
+    (for/fold ([routes (range (arity A))]) ([piece components])
+      (map (lambda (position) (list-ref routes position)) piece)))
+  (same! 'all-word-payloads-at-routing-level combined slots)
+  (define expected (map (lambda (i) (list-ref inputs i)) oracle))
+  (define w (run-target (string-append label "-whole")
+                        (append (target-decl whole 'whole slots)
+                                (probe-decl whole '(whole) inputs)) expected))
+  (define p (run-target (string-append label "-pieces")
+                        (append (append-map target-decl fs pieces components)
+                                (probe-decl whole pieces inputs)) expected))
+  (printf "~a: ~s => ~s; WAT+Wasm identical off/on: ~s\n"
+          label slots expected (map equal? w p)))
+(define (reject! re f)
+  (with-handlers ([exn:fail? (lambda (e) (unless (regexp-match? re (exn-message e)) (raise e)))])
+    (f)
+    (error 'check "unexpectedly accepted")))
+(run-case "identity" (list id) '(8 6 9) '(0 1 2))
+(run-case "swap-then-inverse" (list swap unswap) '(-2147483648 -7 2147483647) '(0 1 2))
+(run-case "nested-structure" (list id swap arrange assoc) '(19 -27 31) '(0 1 2))
+(run-case "units" (list intro unit r-intro r-unit) '(73) '(0))
+(run-case "zero" (list iz iz) '() '())
+(run-case "duplicate" (list dup swap) '(123) '(0 0 0))
+(run-case "discard" (list swap pick) '(31 97 -6) '(1))
+(run-case "rearrange" (list arrange assoc) '(19 -27 31) '(2 0 1))
+(reject! #rx"incompatible boundary swap -> swap" (lambda () (validate-edges (list swap swap))))
+(reject! #rx"incompatible boundary left-intro -> right-unit"
+         (lambda () (validate-edges (list intro r-unit))))
+;; Raw target calls must also respect nested types, not slot counts.
+(define bad-target
+  (append (target-decl intro 'inject '(0))
+          (target-decl r-unit 'drop '(0))
+          (probe-decl (arrow 'bad 'Word 'Word) '(inject drop) '(1))))
+(reject! #rx"drop argument 1: expected"
+         (lambda () (compile-pre-racket-checked
+                     (map (lambda (d) (datum->syntax #f d)) bad-target) #:tier 'base)))
+;; The composed source normalizes away forced-unit, but the stage is
+;; unsupported in isolation and so cannot be independently called.
+(reject! #rx"unsupported retained-residual"
+         (lambda () (run-case "opaque-zero" (list force-unit discard-unit) '() '())))
+(same! 'whole-only-normalization
+       (lower (build-path out "opaque-zero.pp") (arrow 'whole 'Null 'Null) 'whole-witness)
+       '())
+(printf "Rejected two incompatible source boundaries, the incompatible target call, and an opaque J stage erased by whole normalization.\n")
