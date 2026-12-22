@@ -1,0 +1,12 @@
+#lang pre-pie
+(provide Exposed Hidden select retain)
+(: Anchor U)
+(define Anchor (-> Word Word))
+(: Exposed U)
+(define Exposed Anchor)
+(: Hidden U)
+(define-opaque Hidden Anchor)
+(: select (-> Word Word Word))
+(define (select x y) x)
+(define-syntax-rule (retain result otherwise)
+  ((ann (lambda (x) result) (-> Word Word)) otherwise))

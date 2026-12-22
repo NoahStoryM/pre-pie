@@ -1,0 +1,18 @@
+#lang pre-pie
+(: sym (Pi ([A : U] [a : A] [b : A]) (-> (Id A a b) (Id A b a))))
+(define (sym A a b p) (J p (y q (Id A y a)) (refl A a)))
+(: trans (Pi ([A : U] [a : A] [b : A] [c : A])
+             (-> (Id A a b) (Id A b c) (Id A a c))))
+(define (trans A a b c p q) (J q (y r (Id A a y)) p))
+(: transport (Pi ([A : U] [P : (-> A U)] [a : A] [b : A]
+                  [p : (Id A a b)]) (-> (P a) (P b))))
+(define (transport A P a b p k) (J p (y q (P y)) k))
+(: cong (Pi ([A : U] [B : U] [f : (-> A B)] [a : A] [b : A])
+            (-> (Id A a b) (Id B (f a) (f b)))))
+(define (cong A B f a b p) (J p (y q (Id B (f a) (f y))) (refl B (f a))))
+(: word-refl (Pi ([x : Word]) (Id Word x x)))
+(define word-refl (refl Word))
+(: witness (Pi ([x : Word]) (Id Word (J (word-refl x) (y q Word) x) x)))
+(define (witness x) (refl Word x))
+(: universe-transport (Pi ([X : U] [p : (Id U Word X)]) (-> Word X)))
+(define (universe-transport X p x) (J p (Y q Y) x))

@@ -5,6 +5,10 @@ An independent Racket experiment in static type computation. See the
 [design proposal](https://github.com/NoahStoryM/pre-racket/issues/185#issuecomment-7915045342),
 and the [core specification](spec/core.md).
 
+For the isolated experimental Racket frontend, start with the
+[Chinese progressive tutorial](docs/tutorial-zh/README.md) and its runnable fixtures.
+The [phase summary](docs/tutorial-zh/phase-summary.md) distinguishes the pilot from the core.
+
 Run from the repository root with Racket CS 9.3 (full distribution):
 
 ```sh
@@ -29,8 +33,9 @@ nonrecursive definitions, opacity, and beta-delta conversion. Arrows and curried
 See [Id and J](spec/identity.md) and run `racket main.rkt examples/identity.pp`
 for derived transport, dependent congruence, and unit elimination.
 
-The first reader handles s-expressions, not a user-facing `#lang`. A future
-Racket macro/module frontend may elaborate into the same checked fragment.
+The first reader handles s-expressions. A separately scoped experimental
+[#lang pilot](research/experiments/pre-pie-surface/README.md) elaborates
+through Racket macros and modules into the same checked fragment.
 No PreRacket dependency, solver, resource model, universes hierarchy, or backend.
 There is no implicit eta rule. See [the research plan](research/roadmap.md)
 for open decisions and staged acceptance criteria.
