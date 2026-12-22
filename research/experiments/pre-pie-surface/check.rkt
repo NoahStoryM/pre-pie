@@ -20,10 +20,11 @@
        (dynamic-require `',(syntax-e (cadr (syntax->list original))) #f)))))
 (module+ test
   (for ([p '("examples/records.rkt" "examples/modules/client.rkt" "examples/modules/macro-client.rkt"
-             "examples/ctp/endomorphisms.rkt" "examples/ctp/client.rkt")])
+             "examples/ctp/endomorphisms.rkt" "examples/ctp/client.rkt"
+             "examples/identity/refl.rkt" "examples/identity/client.rkt")])
     (check-not-exn (lambda () (fixture p))))
-  (check-exn #rx"negative-probe:4:[0-9]+: refl requires definitionally equal endpoints"
-             (lambda () (check-text "(define-syntax-rule (forge) refl)\n(: bad (Pi ([x : Word] [y : Word]) (Id Word x y)))\n(define (bad x y) (forge))")))
+  (check-exn #rx"negative-probe:.*:[0-9]+: type mismatch"
+             (lambda () (check-text "(define-syntax-rule (forge x) (refl Word x))\n(: bad (Pi ([x : Word] [y : Word]) (Id Word x y)))\n(define (bad x y) (forge x))")))
   (check-exn #rx"unbound mathematical name"
              (lambda () (check-text "(: bad Word)\n(define bad hidden)")))
   (check-exn #rx"type mismatch"
@@ -47,7 +48,7 @@
   (define ctp-src
     (file->string (build-path pilot "examples/ctp/endomorphisms.rkt")))
   (define ctp-body (substring ctp-src (add1 (string-length "#lang pre-pie"))))
-  (check-exn #rx"refl requires definitionally equal endpoints"
+  (check-exn #rx"type mismatch"
              (lambda ()
                (check-text (regexp-replace
                             #rx"[(]composeE post [(]composeE f pre[)][)]"
@@ -58,9 +59,30 @@
              (lambda () (check-text "(: f (-> Word Word))\n(define (f get) get)")))
   (check-exn #rx"duplicate record template"
              (lambda () (check-text "(record R ([A : U]))\n(record R ([A : U]))")))
-  (check-exn #rx"refl needs an Id type"
+  (check-exn #rx"not a type|large type|type mismatch"
              (lambda () (check-text "(record Nonsense ([field : refl]))")))
   (check-exn #rx"not a checked term import"
              (lambda () (check-text "(require (only-in racket/base exact-integer?))\n(imports exact-integer?)")))
+  (check-exn #rx"private proof introduction"
+             (lambda () (check-text "(: p Word)\n(define p (#%refl))")))
+  (check-exn #rx"expected a proper telescope"
+             (lambda () (check-text "(: f (Pi (x . y) Word))\n(define f Word)")))
+  (for ([bad (list "(: p (Pi ([x : Word]) (Id Word x x)))\n(define (p x) #%refl)"
+                  "(provide #%refl)"
+                  "(provide (rename-out [#%refl escaped]))"
+                  "(define-syntax-rule (raw) #%refl)\n(: p Word)\n(define p (raw))"
+                  "(: p (Id U Word Word))\n(define p (refl U Word))"
+                  "(: p (Id U Word Word))\n(define p ((refl) U Word))"
+                  "(: p (Pi ([x : Word]) (Id Word x x)))\n(define (p x) refl)"
+                  "(: f (Pi malformed Word))\n(define f Word)"
+                  "(: f (Sigma () Word))\n(define f Word)"
+                  "(record R ())"
+                  "(: f Word)\n(define f (lambda))"
+                  "(: f Word)\n(define f (get))"
+                  "(: f Word)\n(define f ())"
+                  "(: f Word)\n(define (f) (f))"
+                  "(: f (-> Word Word))\n(define (f x) (x x))"
+                  "(: o (Pi ([x : Word]) (Id Word x x)))\n(define-opaque o (refl Word))\n(: t (Pi ([x : Word]) (Id Word (J (o x) (y h Word) x) x)))\n(define (t x) (refl Word x))")])
+    (check-exn exn:fail? (lambda () (check-text bad))))
   (check-exn #rx"unbound mathematical name"
              (lambda () (check-text "(: bad Word)\n(define bad (quote word))"))))

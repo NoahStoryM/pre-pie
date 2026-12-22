@@ -5,7 +5,7 @@
          (for-syntax racket/base racket/list racket/match syntax/apply-transformer))
 (provide (rename-out [pie-module-begin #%module-begin])
          require provide rename-in rename-out prefix-in only-in all-from-out submod file
-         define-syntax-rule)
+         define-syntax-rule refl)
 
 ;; A binding is a checked graph node and its private canonical stock name.
 ;; Only native binding origins registered by imports can enter the resolver.
@@ -27,8 +27,16 @@
   (call-with-budget 100000000 (lambda () (elaborate (collect next))))
   (map (lambda (key) (term next key)) keys))
 
+;; Only this checked implementation uses the kernel's private introduction.
+;; The public binding is an ordinary, transparent checked term descriptor.
+(define refl-key (gensym 'refl))
+(define refl
+  (car (initialize '() '() (list refl-key)
+                   (list (datum->syntax #f `(: ,refl-key (Pi ([A : U] [x : A]) (Id A x x))))
+                         (datum->syntax #f `(define ,refl-key (lambda (A x) refl)))))))
+
 (begin-for-syntax
-  (define atoms '(U Word refl))
+  (define atoms '(U Word))
   (define specials '(Pi Π Sigma Σ lambda λ J split Pair pack cons car cdr Id -> → ann))
   (define (like s d) (datum->syntax s d s s))
   (define (fresh s) (like s (gensym (syntax-e s))))
@@ -39,12 +47,14 @@
   (define (bind ids env at)
     (unless (and (andmap identifier? ids)
                  (not (check-duplicates ids bound-identifier=?))
-                 (not (ormap (lambda (x) (memq (syntax-e x) (append atoms specials '(: Record make-record make-record/named get split-record record imports require provide define define-opaque)))) ids)))
+                 (not (ormap (lambda (x) (memq (syntax-e x) (append atoms specials '(: #%refl Record make-record make-record/named get split-record record imports require provide define define-opaque)))) ids)))
       (raise-syntax-error 'pre-pie "invalid or duplicate mathematical binders" at))
     (define fresh-ids (map fresh ids))
     (values fresh-ids (append (map cons ids fresh-ids) env)))
   (define (groups s at)
-    (for/list ([f (or (syntax->list s) '())])
+    (define fs (syntax->list s))
+    (unless fs (raise-syntax-error 'pre-pie "expected a proper telescope" at s))
+    (for/list ([f fs])
       (syntax-case f ()
         [(name colon type)
          (and (identifier? #'name) (eq? (syntax-e #'colon) ':))
@@ -61,6 +71,8 @@
       ids)
     (cond
       [(identifier? s)
+       (when (eq? (syntax-e s) '#%refl)
+         (raise-syntax-error 'pre-pie "private proof introduction" s))
        (or (and (memq (syntax-e s) atoms) s)
            (let ([v (or (local-ref s locals) (global-ref s globals))])
              (and v (like s (syntax-e v))))
@@ -69,6 +81,8 @@
        (match (syntax->list s)
          [(cons op rest)
           (define head (syntax-e op))
+          (when (eq? head '#%refl)
+            (raise-syntax-error 'pre-pie "private proof introduction" s))
           ;; Invoke native syntax transformers with Racket's introduction scope.
           (define transformer
             (and (identifier? op)
@@ -82,18 +96,21 @@
              (match (cons head rest)
                [(list (or 'Pi 'Π 'Sigma 'Σ) g body)
                 (define fields (groups g s))
-                (unless (pair? fields) (raise-syntax-error 'pre-pie "nonempty telescope required" s))
+                (when (and (null? fields) (memq head '(Sigma Σ)))
+                  (raise-syntax-error 'pre-pie "nonempty Sigma required" s))
                 (define-values (ids env) (bind (map car fields) locals s))
                 (define nested
                   (for/list ([field fields] [id ids] [i (in-naturals)])
                     (like (car field) (list id ': (go (cadr field)
                                                    (append (take (map cons (map car fields) ids) i) locals))))))
-                (like s (list op nested (go body env)))]
+                (if (null? fields) (go body env)
+                    (like s (list op nested (go body env))))]
                [(list (or 'lambda 'λ) params body)
                 (define-values (ids env) (bind (or (syntax->list params)
                                                     (raise-syntax-error 'pre-pie "expected parameters" s))
                                                 locals s))
-                (like s (list op ids (go body env)))]
+                (if (null? ids) (go body env)
+                    (like s (list op ids (go body env))))]
                [(list (or 'split 'J) p motive branch)
                 (define mm (or (syntax->list motive) '()))
                 (define n (if (eq? head 'split) 1 2))
@@ -162,18 +179,23 @@
                                      (like s (list ys (go body ey)))))]
                      [_ (raise-syntax-error 'pre-pie "bad named-split motive" s motive)])]
                   [_ (raise-syntax-error 'pre-pie "malformed record operation" s)])]
+               [(list (? (lambda (n) (memq n (append specials '(Record make-record make-record/named get split-record))))))
+                (raise-syntax-error 'pre-pie "malformed mathematical form" s)]
                [(list* (? (lambda (n) (memq n '(Pair pack cons car cdr Id -> → ann)))) args)
                 (like s (cons op (map go args)))]
                [(list* (? (lambda (n) (memq n specials))) _)
                 (raise-syntax-error 'pre-pie "malformed mathematical form" s)]
-               [_ (like s (map go (cons op rest)))])])]
+               [_ (if (null? rest) (go op)
+                      (like s (map go (cons op rest))))])])]
          [_ (raise-syntax-error 'pre-pie "expected a mathematical expression" s)])])))
 
 (define-syntax (checked-body stx)
   (syntax-case stx ()
     [(_ (import ...) form ...)
      (let ()
-       (define imports (syntax->list #'(import ...)))
+       (define given (syntax->list #'(import ...)))
+       (define imports (if (ormap (lambda (id) (free-identifier=? id #'refl)) given)
+                           given (cons #'refl given)))
        (define-values (import-keys _) (bind imports '() stx))
        (define globals (map cons imports import-keys))
        (define records '())
@@ -234,10 +256,11 @@
                 (set! keys (cons key keys))
                 (loop (cddr fs)))]
              [_ (raise-syntax-error 'pre-pie "expected record or annotated definition" f)])))
-       (with-syntax ([(key ...) (reverse keys)]
+       (with-syntax ([(checked-import ...) imports]
+                     [(key ...) (reverse keys)]
                      [(import-key ...) import-keys]
                      [(normal ...) (reverse out)])
-         #'(initialize (list import ...) '(import-key ...) '(key ...)
+         #'(initialize (list checked-import ...) '(import-key ...) '(key ...)
                       (list (quote-syntax normal) ...))))]))
 
 (define-syntax (pie-module-begin stx)

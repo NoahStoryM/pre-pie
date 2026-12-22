@@ -50,3 +50,39 @@ weakening binding identity. Supported record surface is intentionally
 small (fixed telescopes, named or positional constructors, two-field
 named split). It reuses Sigma and the stock type checker; no new
 conversion rule, macro-based proof marker or automatic naturality rewrite.
+
+## Follow-up #42 / #43: public reflexivity and zero-length spines
+
+In this isolated successor to #41, the public `refl` is an ordinary
+transparent checked value of type `(Pi ([A : U] [x : A]) (Id A x x))`,
+not a check-only special form. Its one internal host prelude declaration
+lowers the private introduction operation to the unchanged stock Refl
+marker. No binding named `#%refl` is exported, and public mathematical
+syntax rejects it both directly and in operator position. If a host
+module is trusted to run arbitrary Racket code, that is already a separate
+trust boundary, not the promise of this surface. Ordinary refl aliases,
+partial applications, shadowing and reexports are ordinary native
+binding operations, not syntax-directed overloads.
+
+See [refl and empty spines](examples/identity/refl.rkt) and
+[renamed client](examples/identity/client.rkt). `(Pi () A)`,
+`(lambda () e)`, `(f)` and `(define (f) e)` lower to their
+empty-fold forms; the current single-result arrow remains unchanged.
+The compiler validates proper telescope/parameter lists, handles native
+macro dispatch first, and rejects malformed reserved forms, empty Sigma
+and empty records. Zero grouping does not synthesize a type for
+non-synthesizing syntax, add a Unit, or provide a thunk.
+
+The ctp, module and record examples now use explicitly typed ordinary
+reflexivity. J reduces with a genuinely transparent Refl, not with an
+opaque or open proof just because the endpoints are convertible.
+There is one intentional incomplete migration: large-carrier Id proofs
+such as `(Id U Word Word)` were possible with stock check-only refl but
+cannot be made by applying this small-carrier function to U. The original
+.pp checker and examples are unchanged. A fixed-carrier, separately
+checked transparent helper with type `(Pi ([X : U]) (Id U X X))`
+could be implemented inside the trusted prelude without a new core rule;
+adding it as a public facility needs a distinct surface policy. This
+experiment does not expose such a helper, overload refl, or introduce
+U : U. The user must decide how large identity introductions should
+eventually be made accessible.
