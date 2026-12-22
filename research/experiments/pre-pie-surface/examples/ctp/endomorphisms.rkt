@@ -26,7 +26,7 @@
 (define (opposite-compose g f) (composeE f g))
 (: opposite-nontrivial (Pi ([x : Word] [y : Word])
   (Id E ((opposite-compose flipE dupE) (pack x y)) (pack y y))))
-(define (opposite-nontrivial x y) refl)
+(define (opposite-nontrivial x y) (refl E (pack y y)))
 (: DoubleArr U)
 (define DoubleArr (Pair EArr EArr))
 (: product-compose (-> DoubleArr DoubleArr DoubleArr))
@@ -39,32 +39,34 @@
           ((car (product-compose h (product-compose g f))) x))
     (Id E ((cdr (product-compose (product-compose h g) f)) x)
           ((cdr (product-compose h (product-compose g f))) x)))))
-(define (product-assoc h g f x) (pack refl refl))
+(define (product-assoc h g f x)
+  (pack (refl E ((car (product-compose (product-compose h g) f)) x))
+        (refl E ((cdr (product-compose (product-compose h g) f)) x))))
 (: homE (-> EArr EArr EArr EArr))
 (define (homE pre post f) (composeE post (composeE f pre)))
 (: hom-calculation (Pi ([x : Word] [y : Word])
   (Id E ((homE flipE dupE dupE) (pack x y)) (pack y y))))
-(define (hom-calculation x y) refl)
+(define (hom-calculation x y) (refl E (pack y y)))
 (: idE EArr)
 (define (idE p) p)
 (: end (Record EndCategory))
 (define end
   (make-record EndCategory idE composeE
-    (lambda (f p) refl) (lambda (f p) refl) (lambda (h g f p) refl)))
+    (lambda (f p) (refl E (f p))) (lambda (f p) (refl E (f p))) (lambda (h g f p) (refl E (h (g (f p)))))))
 (: end-op (Record EndCategory))
 (define end-op
   (make-record EndCategory idE opposite-compose
-    (lambda (f p) refl) (lambda (f p) refl) (lambda (h g f p) refl)))
+    (lambda (f p) (refl E (f p))) (lambda (f p) (refl E (f p))) (lambda (h g f p) (refl E (f (g (h p)))))))
 
 ; F is identity and G conjugates by swapping the two words.
 (: flip-involution (Pi ([p : E]) (Id E (flipE (flipE p)) p)))
 (define (flip-involution p)
-  (split p (q (Id E (flipE (flipE q)) q)) ((x y) refl)))
+  (split p (q (Id E (flipE (flipE q)) q)) ((x y) (refl E (pack x y)))))
 (: congE (Pi ([f : EArr] [x : E] [y : E])
   (-> (Id E x y) (Id E (f x) (f y)))))
-(define (congE f x y p) (J p (z q (Id E (f x) (f z))) refl))
+(define (congE f x y p) (J p (z q (Id E (f x) (f z))) (refl E (f x))))
 (: symE (Pi ([x : E] [y : E]) (-> (Id E x y) (Id E y x))))
-(define (symE x y p) (J p (z q (Id E z x)) refl))
+(define (symE x y p) (J p (z q (Id E z x)) (refl E x)))
 (: conjugate-arrow (-> EArr EArr))
 (define (conjugate-arrow f) (composeE flipE (composeE f flipE)))
 (: conjugate-id (Pi ([p : E]) (Id E ((conjugate-arrow idE) p) p)))
@@ -101,7 +103,7 @@
 (define (alpha-at-identity p) (naturality idE p))
 (: alpha-on-dup (Pi ([x : Word] [y : Word])
   (Id E ((alpha dupE) (pack x y)) (pack x x))))
-(define (alpha-on-dup x y) refl)
+(define (alpha-on-dup x y) (refl E (pack x x)))
 
 (: transE (Pi ([x : E] [y : E] [z : E])
   (-> (Id E x y) (Id E y z) (Id E x z))))
@@ -115,7 +117,7 @@
 (: pointwise (Record EndSetoid))
 (define pointwise
   (make-record EndSetoid PointEq
-    (lambda (f p) refl)
+    (lambda (f p) (refl E (f p)))
     (lambda (f g fg p) (symE (f p) (g p) (fg p)))
     (lambda (f g h fg gh p) (transE (f p) (g p) (h p) (fg p) (gh p)))))
 (: composition-congruence

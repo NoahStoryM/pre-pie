@@ -4,4 +4,4 @@
 (: example
    (Pi ([x : Word] [y : Word])
      (Id E ((diagonal dupE) (pack x y)) (pack x x))))
-(define (example x y) refl)
+(define (example x y) (refl E (pack x x)))

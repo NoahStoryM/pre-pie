@@ -12,11 +12,11 @@
 (define-syntax-rule (retain result otherwise)
   ((ann (lambda (x) result) (-> Word Word)) otherwise))
 (: keep-outer (Pi ([x : Word] [y : Word]) (Id Word (retain x y) x)))
-(define (keep-outer x y) refl)
+(define (keep-outer x y) (refl Word x))
 
 (: named-constructor (-> Word (Record Typed)))
 (define (named-constructor n)
   (make-record/named Typed [value n] [carrier Word]))
 (: named-computation (Pi ([n : Word])
   (Id Word (get Typed (named-constructor n) value) n)))
-(define (named-computation n) refl)
+(define (named-computation n) (refl Word n))
