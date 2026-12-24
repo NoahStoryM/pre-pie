@@ -1,0 +1,98 @@
+Racket CS 9.3; #59 base HEAD 1ce439cb. Stock core/check/normalize and main
+byte-compared to #59 input (unchanged). Ordinary coarse #55 and precise #58
+independent rechecks use 100,000,000 tick budget; aggregate ordered signature
+and exact stock/coarse/precise erasure comparison (no requirement for
+individual prefix rechecks in this runner). Repeated imported closures are
+counted, not claimed as distinct theorem declarations.
+
+Full actual runner output:
+quickstart.rkt: stock/export pass (10 declarations); independent signature pass; PASS 10 declarations stock=0.413330078125 ms export=1.146240234375 ms recheck=0.555419921875 ms traversal=4566
+quickstart.rkt: stock/export pass (10 declarations); coarse(878 43 515) precise(397 0 333)
+precise verify pass; stock=0.429931640625 export=0.979736328125 projection=0.083984375 verify=0.4677734375 ms traversal=4566
+PASS 10 precise declarations; exact stock/coarse erasure
+PASS quickstart.rkt 5.960s
+basic.rkt: stock/export pass (29 declarations); independent signature pass; PASS 29 declarations stock=1.427978515625 ms export=2.059326171875 ms recheck=1.345947265625 ms traversal=9055
+basic.rkt: stock/export pass (29 declarations); coarse(1539 86 947) precise(674 2 605)
+precise verify pass; stock=0.795654296875 export=2.212890625 projection=0.1591796875 verify=0.534912109375 ms traversal=9055
+PASS 29 precise declarations; exact stock/coarse erasure
+PASS basic.rkt 5.025s
+records.rkt: stock/export pass (26 declarations); independent signature pass; PASS 26 declarations stock=1.1357421875 ms export=2.763427734375 ms recheck=1.760986328125 ms traversal=8861
+records.rkt: stock/export pass (26 declarations); coarse(1746 83 1086) precise(816 0 675)
+precise verify pass; stock=1.193115234375 export=3.25927734375 projection=0.211181640625 verify=1.055419921875 ms traversal=8861
+PASS 26 precise declarations; exact stock/coarse erasure
+PASS records.rkt 5.121s
+lists.rkt: stock/export pass (30 declarations); independent signature pass; PASS 30 declarations stock=0.449951171875 ms export=1.003173828125 ms recheck=0.432861328125 ms traversal=2305
+lists.rkt: stock/export pass (30 declarations); coarse(976 87 530) precise(427 5 413)
+precise verify pass; stock=0.553955078125 export=1.081298828125 projection=0.127197265625 verify=0.267578125 ms traversal=2305
+PASS 30 precise declarations; exact stock/coarse erasure
+PASS lists.rkt 5.443s
+hygiene.rkt: stock/export pass (12 declarations); independent signature pass; PASS 12 declarations stock=0.19970703125 ms export=0.286865234375 ms recheck=0.2216796875 ms traversal=422
+hygiene.rkt: stock/export pass (12 declarations); coarse(293 24 161) precise(129 0 128)
+precise verify pass; stock=0.281005859375 export=0.320556640625 projection=0.0576171875 verify=0.10302734375 ms traversal=422
+PASS 12 precise declarations; exact stock/coarse erasure
+PASS hygiene.rkt 6.623s
+inline/separate annotations: exact scoped type and body equality
+inline-equivalence.rkt: stock/export pass (5 declarations); independent signature pass; PASS 5 declarations stock=0.106689453125 ms export=0.15380859375 ms recheck=0.130126953125 ms traversal=94
+inline-equivalence.rkt: stock/export pass (5 declarations); coarse(112 13 63) precise(44 0 44)
+precise verify pass; stock=0.106689453125 export=0.1181640625 projection=0.034912109375 verify=0.06298828125 ms traversal=94
+PASS 5 precise declarations; exact stock/coarse erasure
+PASS inline-equivalence.rkt 7.236s
+modules/client.rkt: stock/export pass (34 declarations); independent signature pass; PASS 34 declarations stock=1.270263671875 ms export=2.3017578125 ms recheck=2.31884765625 ms traversal=10283
+modules/client.rkt: stock/export pass (34 declarations); coarse(2262 95 1348) precise(1120 0 915)
+precise verify pass; stock=1.39013671875 export=3.314697265625 projection=0.26513671875 verify=1.309326171875 ms traversal=10283
+PASS 34 precise declarations; exact stock/coarse erasure
+PASS modules/client.rkt 5.938s
+ctp/endomorphisms.rkt: stock/export pass (52 declarations); independent signature pass; PASS 52 declarations stock=11.58642578125 ms export=31.7734375 ms recheck=33.52099609375 ms traversal=99126
+ctp/endomorphisms.rkt: stock/export pass (52 declarations); coarse(14079 219 6838) precise(5974 0 4337)
+precise verify pass; stock=11.260986328125 export=31.956787109375 projection=1.2646484375 verify=17.862060546875 ms traversal=99126
+PASS 52 precise declarations; exact stock/coarse erasure
+PASS ctp/endomorphisms.rkt 6.984s
+ctp/client.rkt: stock/export pass (53 declarations); independent signature pass; PASS 53 declarations stock=11.17529296875 ms export=32.77001953125 ms recheck=36.24169921875 ms traversal=99444
+ctp/client.rkt: stock/export pass (53 declarations); coarse(14150 228 6868) precise(5999 0 4362)
+precise verify pass; stock=11.33056640625 export=31.388916015625 projection=1.105712890625 verify=16.901123046875 ms traversal=99444
+PASS 53 precise declarations; exact stock/coarse erasure
+PASS ctp/client.rkt 7.414s
+PASS negative/accessor-collision.rkt [duplicate mathematical/type binding; source location retained]
+PASS negative/closed-motive-limit.rkt [expected result not syntactically available; source location retained]
+PASS negative/cons-synth.rkt [pack needs a Sigma type to check against; source location retained]
+PASS negative/dependent-constructor.rkt [type mismatch; source location retained]
+PASS negative/empty-top-wrong.rkt [type mismatch; source location retained]
+PASS negative/empty-wrong.rkt [type mismatch; source location retained]
+PASS negative/forward-field.rkt [unbound mathematical name; source location retained]
+PASS negative/inline-forward.rkt [unbound mathematical name; source location retained]
+PASS negative/inline-opacity.rkt [type mismatch; source location retained]
+PASS negative/large-as-small.rkt [large type is not an inhabitant of U; source location retained]
+PASS negative/list-bad-tail.rkt [type mismatch; source location retained]
+PASS negative/list-large-as-small.rkt [large type is not an inhabitant of U; source location retained]
+PASS negative/list-length.rkt [type mismatch; source location retained]
+PASS negative/list-synth.rkt [pack needs a Sigma type to check against; source location retained]
+PASS negative/missing-type-name.rkt [#:type-name Type; source location retained]
+PASS negative/motive-wrong.rkt [type mismatch; source location retained]
+PASS negative/multiple-clauses.rkt [only one irrefutable record/List pattern clause supported; source location retained]
+PASS negative/nested-pattern.rkt [only irrefutable identifier field patterns supported; source location retained]
+PASS negative/nominal-hold.rkt [expected record or annotated definition; source location retained]
+PASS negative/opaque-reveal.rkt [type mismatch; source location retained]
+PASS negative/pattern-arity.rkt [record pattern arity; source location retained]
+PASS negative/pattern-duplicate.rkt [invalid or duplicate mathematical binders; source location retained]
+PASS negative/same-name.rkt [record constructor and #:type-name must differ; source location retained]
+PASS negative/schema-export.rkt [provided identifier is not defined or required; source location retained]
+PASS negative/top-match-duplicate.rkt [duplicate mathematical binding; source location retained]
+PASS negative/type-value-collision.rkt [duplicate mathematical/type binding; source location retained]
+PASS negative/value-type-collision.rkt [duplicate mathematical/type binding; source location retained]
+PASS negative/list-pattern-arity.rkt [List pattern arity; source location retained]
+PASS negative/record-empty-wrong.rkt [type mismatch; source location retained]
+PASS negative/match-shadow.rkt [pattern constructor shadowed by local mathematical binding; source location retained]
+PASS negative/namespace-base.rkt [duplicate mathematical/type binding; source location retained]
+9 positive + 31 negative = 40 actual module-instantiation tests passed; #55 trace recheck; #58 precise trace recheck
+
+Totals: 40 actual module instantiations (9 positive, 31 negative); 251
+declarations across nine positive closures, including repeated prelude
+and imported statements. Exact separate vs inline scoped type/body
+equality actually checked using stock core structures.
+New #lang ctp producer/client 52/53 declarations, both stock/coarse/precise
+accepted with exact erasure. Wall times finite observations only.
+Independent mathematical reviewer Neon independently instantiated all 40
+frozen positive/negative fixtures, matching expected diagnostic and source
+line/column; all fixture hashes unchanged. Additional ordinary tests for
+higher-order constructor/selectors, renamed module exports and opaque aliases
+were separately checked by that reviewer.
