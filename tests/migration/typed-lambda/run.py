@@ -21,6 +21,11 @@ negatives = {
     "large-type.rkt": "large type is not an inhabitant of U",
     "macro-top.rkt": "expected record or annotated definition",
     "malformed.rkt": "expected [name : type]",
+    "malformed-ann-lambda.rkt": "invalid or duplicate mathematical binders",
+    "malformed-ann-application.rkt": "invalid or duplicate mathematical binders",
+    "malformed-ann-arrow.rkt": "invalid or duplicate mathematical binders",
+    "malformed-ann-inherited.rkt": "invalid or duplicate mathematical binders",
+    "malformed-ann-inherited-arrow.rkt": "invalid or duplicate mathematical binders",
     "nested-ann.rkt": "type mismatch",
     "nested-bad.rkt": "type mismatch",
     "opaque.rkt": "type mismatch",
@@ -86,6 +91,8 @@ with tempfile.TemporaryDirectory(prefix="prepie-typed-lambda-") as td:
             p = run(module, audit)
             assert p.returncode != 0 and diagnostic in p.stderr, (module,audit,p.stdout,p.stderr)
             assert "budget exhausted" not in p.stderr, p.stderr
+            if name.startswith("malformed-ann-"):
+                assert "contract violation" not in p.stderr, p.stderr
             assert re.search(re.escape(name)+r":\d+:\d+:", p.stderr),p.stderr
         print("PASS negative", name, "(source and audit refusal with source location)", flush=True)
 

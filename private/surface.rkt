@@ -254,7 +254,12 @@
     (match (syntax->list body)
       [(list op args inner)
        #:when (and (identifier? op) (memq (syntax-e op) '(lambda λ)))
-       (define xs (syntax->list args))
+       ;; This adapter only handles well-shaped untyped binder groups.
+       ;; Leave malformed groups (e.g. typed fields missing : Result) to
+       ;; compile-term/bind, before any identifier operations below.
+       (define xs
+         (let ([ids (syntax->list args)])
+           (and ids (andmap identifier? ids) ids)))
        (define info
          (and xs
               (match (syntax->list expected)
