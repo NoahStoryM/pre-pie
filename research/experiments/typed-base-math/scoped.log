@@ -1,0 +1,1 @@
+PASS ordinary separately annotated vs explicit λ lowering: exact scoped type/body equality within a common signature
