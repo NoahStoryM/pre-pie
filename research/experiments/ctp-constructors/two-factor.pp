@@ -1,0 +1,6 @@
+(: TwoFactorProduct (Sigma ([O : U] [H : (-> O O U)] [E : (Pi ([A : O] [B : O]) (-> (H A B) (H A B) U))] [unit : (Pi ([A : O]) (H A A))] [comp : (Pi ([A : O] [B : O] [C : O]) (-> (H B C) (H A B) (H A C)))]) (CategoryLaws O H E unit comp)))
+(define TwoFactorProduct (ProductCategory MixedExample (EndCategory TwoWord)))
+(: TestTwoFactorOne (Pi ([x : Word] [y : Word]) (Id TwoWord ((cdr (car ((car (cdr (cdr (cdr (cdr TwoFactorProduct))))) (pack LeftSelector null) (pack LeftSelector null) (pack LeftSelector null) (pack FlipLoop dup-left) (pack DupLoop flip)))) (pack x y)) (pack x x))))
+(define (TestTwoFactorOne x y) refl)
+(: TestTwoFactorTwo (Pi ([x : Word] [y : Word]) (Id TwoWord ((cdr ((car (cdr (cdr (cdr (cdr TwoFactorProduct))))) (pack LeftSelector null) (pack LeftSelector null) (pack LeftSelector null) (pack FlipLoop dup-left) (pack DupLoop flip))) (pack x y)) (pack y y))))
+(define (TestTwoFactorTwo x y) refl)
