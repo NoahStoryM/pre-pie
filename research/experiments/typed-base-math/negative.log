@@ -1,0 +1,9 @@
+PASS record-as-small large type is not an inhabitant of U
+PASS wrong-dependent-projection type mismatch
+PASS partial-is-not-complete type mismatch
+PASS opaque-proof-not-refl refl requires definitionally equal endpoints
+PASS list-not-bare-pair type mismatch
+PASS old-first-class-cons expected a non-reserved name
+PASS old-equals-unbound unbound name =
+PASS old-zero-call expected a term or a nonempty application
+8 ordinary typing negatives passed
