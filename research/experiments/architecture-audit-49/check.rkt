@@ -1,0 +1,32 @@
+#lang racket/base
+(require rackunit racket/file racket/runtime-path racket/string "../../../main.rkt")
+
+(define-runtime-path path-source "path-category.pp")
+(define-runtime-path path-negative "path-wrong-endpoint.pp")
+(define-runtime-path mixed-source "path-end-category.pp")
+(define-runtime-path mixed-negatives "path-end-negatives.rktd")
+(define-runtime-path ctp-source "../ctp/category.pp")
+
+(define (check-text text [label 'audit-49] #:budget [budget 1000000])
+  (read-program (open-input-string text) label #:budget budget))
+
+(module+ test
+  (define path (file->string path-source))
+  (define pp (check-text path))
+  (check-equal? (length (program-declarations pp)) 14)
+  (check-false (definitionally-equal? pp 'selLeft 'selRight 'Selector))
+  (check-exn (lambda (e) (and (exn:fail:pre-pie? e)
+                              (string-contains? (exn-message e) "type mismatch")))
+             (lambda ()
+               (check-text (string-append path "\n" (file->string path-negative))
+                           'wrong-endpoint)))
+  (define mixed (string-append (file->string ctp-source) "\n" (file->string mixed-source)))
+  (define mp (check-text mixed))
+  (check-equal? (length (program-declarations mp)) 58)
+  (check-false (definitionally-equal? mp 'LeftSelector 'RightSelector 'Selector))
+  (for ([entry (in-list (call-with-input-file mixed-negatives read))])
+    (check-exn (lambda (e) (and (exn:fail:pre-pie? e)
+                                (string-contains? (exn-message e) (cadr entry))))
+               (lambda ()
+                 (check-text (string-append mixed "\n" (caddr entry))
+                             (car entry) #:budget 2000000)))))
