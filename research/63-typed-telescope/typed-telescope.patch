@@ -1,0 +1,82 @@
+--- a/private/surface.rkt
++++ b/private/surface.rkt
+@@ -4,7 +4,7 @@
+          (for-syntax racket/base racket/list racket/match syntax/apply-transformer))
+ (provide (rename-out [pie-module-begin #%module-begin])
+          require provide rename-in rename-out prefix-in only-in all-from-out submod file
+-         define-syntax-rule refl
++         define-syntax-rule refl typed-cons typed-list
+          (rename-out [null-type Null] [null-value null]
+                      [pie-List List] [pie-list list] [pie-Pairof Pairof]))
+ 
+@@ -93,6 +93,11 @@
+     [(_ x xs ...) (cons x (pie-list xs ...))]))
+ (define-syntax-rule (pie-Pairof A B) (Pair A B))
+ 
++(define-syntax (typed-cons stx)
++  (raise-syntax-error 'typed-cons "experimental mathematical form" stx))
++(define-syntax (typed-list stx)
++  (raise-syntax-error 'typed-list "experimental mathematical form" stx))
++
+ (begin-for-syntax
+   (define atoms '(U Word))
+   (define specials '(Pi Π Sigma Σ lambda λ J split Pair pack cons car cdr Id = -> → ann))
+@@ -334,6 +339,48 @@
+               [else (raise-syntax-error 'pre-pie "unknown record/List constructor pattern" s ctor)])]
+            [_ (raise-syntax-error 'pre-pie "expected record or List pattern" s pat)])]
+         [_ (raise-syntax-error 'pre-pie "expected exactly one irrefutable pattern clause" s clause)]))
++    ;; Experiment: outer native syntax expansion only, not type/term reduction.
++    ;; Annotated values and parenthesized applications remain expressions.
++    (define (outer-expand t left)
++      (when (zero? left) (raise-syntax-error 'pre-pie "surface expansion budget exhausted" t))
++      (match (syntax->list t)
++        [(cons (? identifier? op) _)
++         (define tr
++           (and (not (local-ref op locals)) (not (global-ref op globals))
++                (not (memq (syntax-e op) (append atoms specials '(Record make-record make-record/named get split-record with-record match))))
++                (not (free-identifier=? op #'typed-cons))
++                (not (free-identifier=? op #'typed-list))
++                (syntax-local-value op (lambda () #f))))
++         (if (procedure? tr)
++             (outer-expand (syntax-local-apply-transformer tr op 'expression #f t) (sub1 left)) t)]
++        [_ t]))
++    (define (typed-form args is-list)
++      (unless (if is-list (even? (length args)) (= 4 (length args)))
++        (raise-syntax-error 'pre-pie "expected interleaved type/value pairs" s))
++      (define types '())
++      (define values '())
++      (define binders '())
++      (define mapping '())
++      (define (resolve e)
++        (and (identifier? e) (or (local-ref e locals) (global-ref e globals))))
++      (for ([i (in-range 0 (length args) 2)])
++        (define t (list-ref args i))
++        (define e (outer-expand (list-ref args (add1 i)) (sub1 fuel)))
++        (define origin (and (or is-list (= i 0)) (resolve e)))
++        (when (and origin (ormap (lambda (p) (eq? (syntax-e origin) (syntax-e (car p)))) mapping))
++          (raise-syntax-error 'pre-pie "duplicate value binding in typed telescope" s e))
++        (define binder (fresh (if origin e (like e 'anonymous))))
++        (set! types (append types (list (replace-identities (go t) mapping))))
++        (set! values (append values (list (go e))))
++        (set! binders (append binders (list binder)))
++        (when origin (set! mapping (cons (cons origin binder) mapping))))
++      (define (sigma id t body) (like s (list 'Sigma (list (list id ': t)) body)))
++      (define (pack x y) (like s (list 'cons x y)))
++      (define pairs (if is-list types (take types 1)))
++      (define tail (if is-list (go #'null-type) (cadr types)))
++      (define ty (foldr sigma tail (take binders (length pairs)) pairs))
++      (define val (if is-list (foldr pack (go #'null-value) values) (pack (car values) (cadr values))))
++      (like s (list 'ann val ty)))
+     (cond
+       [(identifier? s)
+        (when (eq? (syntax-e s) '#%refl)
+@@ -356,6 +403,9 @@
+                  (not (memq head (append atoms specials '(Record make-record make-record/named get split-record with-record match))))
+                  (syntax-local-value op (lambda () #f))))
+           (cond
++            [(and (identifier? op) (not (local-ref op locals)) (not (global-ref op globals))
++                   (or (free-identifier=? op #'typed-cons) (free-identifier=? op #'typed-list)))
++             (typed-form rest (free-identifier=? op #'typed-list))]
+             [(procedure? transformer)
+              (go (syntax-local-apply-transformer transformer op 'expression #f s))]
+             [else

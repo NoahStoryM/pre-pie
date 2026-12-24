@@ -1,0 +1,11 @@
+#lang pre-pie
+(: A U)
+(define A Null)
+(: x A)
+(define x null)
+(: yes (Σ ([z : A]) (= A z z)))
+(define yes (ann (cons x (refl A x)) (Σ ([fresh : A]) (= A fresh fresh))))
+(define (use [A : U] [a : A]) : (Σ ([X : U] [x : X]) (Pair (= X x x) Null))
+  (ann (cons A (cons a (cons (refl A a) null))) (Σ ([X : U] [x : X] [p : (= X x x)]) Null)))
+(define (own-ref [A : U] [a : A]) : (Σ ([x : A]) (= A x x))
+  (ann (cons a (refl A a)) (Σ ([fresh : ((ann (lambda (z) A) (-> A U)) a)]) (= A fresh fresh))))
