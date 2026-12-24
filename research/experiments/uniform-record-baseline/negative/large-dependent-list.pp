@@ -1,0 +1,8 @@
+(: A U)
+(define A (-> Word Word))
+(: a A)
+(define a (lambda (x) x))
+(: Null U)
+(define Null (Sigma ([x : A]) (Id A a x)))
+(: Bad U)
+(define Bad (Sigma ([T : U] [x : T]) Null))
