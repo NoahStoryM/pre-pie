@@ -1,0 +1,62 @@
+--- a/private/surface.rkt
++++ b/private/surface.rkt
+@@ -109,6 +109,25 @@
+       (raise-syntax-error 'pre-pie "invalid or duplicate mathematical binders" at))
+     (define fresh-ids (map fresh ids))
+     (values fresh-ids (append (map cons ids fresh-ids) env)))
++  ;; Experiment-only duplicate policy: full. No record/pattern changes.
++  (define shadow-policy 'full)
++  (define (math-wild? x) (and (identifier? x) (eq? (syntax-e x) '_)))
++  (define (bind-telescope ids env at)
++    (unless (andmap identifier? ids)
++      (raise-syntax-error 'pre-pie "invalid or duplicate mathematical binders" at))
++    (unless (or (eq? shadow-policy 'full)
++                (not (check-duplicates (filter (lambda (x) (not (math-wild? x))) ids)
++                                       bound-identifier=?)))
++      (raise-syntax-error 'pre-pie "invalid or duplicate mathematical binders" at))
++    (for/fold ([renamed '()] [scope env]) ([x ids])
++      (define-values (ys next) (bind (list x) scope at))
++      (values (append renamed ys)
++              (if (and (eq? shadow-policy 'wild-ignore) (math-wild? x)) scope next))))
++  (define (telescope-domain-env raw ids i locals)
++    (append (reverse (filter (lambda (entry)
++                               (not (and (eq? shadow-policy 'wild-ignore)
++                                         (math-wild? (car entry)))))
++                             (take (map cons raw ids) i))) locals))
+   (define (groups s at)
+     (define fs (syntax->list s))
+     (unless fs (raise-syntax-error 'pre-pie "expected a proper telescope" at s))
+@@ -285,6 +304,7 @@
+        (define xs (syntax->list args))
+        (define info
+          (and xs
++              (not (and (andmap identifier? xs) (check-duplicates xs bound-identifier=?)))
+               (match (syntax->list expected)
+                 [(list t gs codomain)
+                  #:when (memq (syntax-e t) '(Pi Π))
+@@ -447,11 +467,14 @@
+              (match (cons head rest)
+                [(list (or 'Pi 'Π 'Sigma 'Σ) g body)
+                 (define fields (groups g s))
+-                (define-values (ids env) (bind (map car fields) locals s))
++                (define-values (ids env)
++                  ((if (memq head '(Pi Π)) bind-telescope bind) (map car fields) locals s))
+                 (define nested
+                   (for/list ([field fields] [id ids] [i (in-naturals)])
+                     (like (car field) (list id ': (go (cadr field)
+-                                                   (append (take (map cons (map car fields) ids) i) locals))))))
++                                                   (if (memq head '(Pi Π))
++                                                       (telescope-domain-env (map car fields) ids i locals)
++                                                       (append (take (map cons (map car fields) ids) i) locals)))))))
+                 (if (null? fields) (go body env)
+                     (like s (list op nested (go body env))))]
+                [(list (or 'lambda 'λ) _ colon _ _ ...)
+@@ -460,7 +483,7 @@
+                [(list (or 'lambda 'λ) params body)
+                 (define a (typed-lambda-ascription s))
+                 (if a (go a)
+-                    (let-values ([(ids env) (bind (or (syntax->list params)
++                    (let-values ([(ids env) (bind-telescope (or (syntax->list params)
+                                                      (raise-syntax-error 'pre-pie "expected parameters" s))
+                                                    locals s)])
+                       (if (null? ids) (go body env)

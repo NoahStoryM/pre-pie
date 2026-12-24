@@ -1,0 +1,402 @@
+{
+  "commonCases": [
+    [
+      "canonical",
+      true,
+      "(define (id [A : U] [x : A]) : A x)",
+      "cmp"
+    ],
+    [
+      "nested-head",
+      true,
+      "(define ((id [A : U]) [x : A]) : A x)",
+      "cmp"
+    ],
+    [
+      "explicit-ann",
+      true,
+      "(define id (ann (λ (A x) x) (Π ([A : U] [x : A]) A)))",
+      "cmp"
+    ],
+    [
+      "chain-head",
+      true,
+      "(define (id [A : U]) (λ ([x : A]) : A x))",
+      "cmp"
+    ],
+    [
+      "chain-expr",
+      true,
+      "(define id (λ ([A : U]) (λ ([x : A]) : A x)))",
+      "cmp"
+    ],
+    [
+      "chain-zero",
+      true,
+      "(define (id [A : U]) (λ () (λ ([x : A]) : A x)))",
+      "cmp"
+    ],
+    [
+      "partial",
+      true,
+      "(define (id [A : U]) (λ ([x : A]) : A x)) (define (use-id [w : Word]) : Word ((id Word) w))"
+    ],
+    [
+      "chain-application",
+      true,
+      "(define (use [w : Word]) : Word ((λ ([A : U]) (λ ([x : A]) : A x)) Word w))"
+    ],
+    [
+      "chain-bad",
+      false,
+      "(define (id [A : U]) (λ ([x : A]) : Word x))"
+    ],
+    [
+      "intermediate-bad",
+      false,
+      "(define id (λ ([A : U]) : (→ A A) (λ ([x : Word]) : Word x)))"
+    ],
+    [
+      "chain-computation",
+      false,
+      "(define (id [A : U]) (ann (λ (x) x) (→ A A)))"
+    ],
+    [
+      "let-type-dependent",
+      true,
+      "(define (ok [w : Word]) : Word (let ([A : U Word]) : A w)) (define (ok-law [w : Word]) : (= Word (ok w) w) (refl Word w))"
+    ],
+    [
+      "let-lambda",
+      true,
+      "(define (ok [w : Word]) : Word (let ([f : (→ Word Word) (λ (x) x)]) : Word (f w))) (define (ok-law [w : Word]) : (= Word (ok w) w) (refl Word w))"
+    ],
+    [
+      "let-bad-unused",
+      false,
+      "(define (bad [w : Word]) : Word (let ([u : Null w]) : Word w))"
+    ],
+    [
+      "let-opaque",
+      false,
+      "(define-opaque Alias : U Word) (define (bad [w : Word]) : Word (let ([A : U Alias]) : A w))"
+    ],
+    [
+      "let-U",
+      false,
+      "(define (bad [w : Word]) : Word (let ([A : U U]) : Word w))"
+    ],
+    [
+      "let-shadow",
+      true,
+      "(define (keep [w : Word] [z : Word]) : Word (let ([w : Word z]) : Word (let ([v : Word w]) : Word v))) (define (keep-law [w : Word] [z : Word]) : (= Word (keep w z) z) (refl Word z))"
+    ],
+    [
+      "let-large",
+      true,
+      "(define (ok [w : Word]) : Word (let ([f : (Π ([A : U] [x : A]) A) (λ (A x) x)]) : Word (f Word w)))"
+    ],
+    [
+      "let-large-result",
+      true,
+      "(define poly : (Π ([A : U] [x : A]) A) (let ([T : U Word]) : (Π ([A : U] [x : A]) A) (λ (A x) x)))"
+    ],
+    [
+      "let-opaque-f",
+      false,
+      "(define-opaque f : (→ Word Word) (λ (x) x)) (define (bad [w : Word]) : (= Word (let ([g : (→ Word Word) f]) : Word (g w)) w) (refl Word w))"
+    ],
+    [
+      "let-witness",
+      true,
+      "(define (wit [w : Word]) : (= Word w w) (let ([x : Word w]) : (= Word x w) (refl Word x)))"
+    ],
+    [
+      "let-result-not-type",
+      false,
+      "(define (bad [w : Word]) : Word (let ([x : Word w]) : x w))"
+    ],
+    [
+      "direct-untyped",
+      false,
+      "(define (bad [w : Word]) : Word ((λ (A) (ann w A)) Word))"
+    ],
+    [
+      "direct-typed",
+      false,
+      "(define (bad [w : Word]) : Word ((λ ([A : U]) : A w) Word))"
+    ],
+    [
+      "direct-explicit-ann",
+      false,
+      "(define (bad [w : Word]) : Word ((ann (λ (A) w) (Π ([A : U]) A)) Word))"
+    ],
+    [
+      "direct-group",
+      true,
+      "(define (keep [w : Word] [z : Word]) : (= Word ((λ ([w : Word] [v : Word]) : Word v) z w) w) (refl Word w))"
+    ],
+    [
+      "same-name-duplicate",
+      false,
+      "(define f (λ ([x : Word] [x : Null]) : Null x))"
+    ],
+    [
+      "same-name-nested",
+      true,
+      "(define f (λ ([x : Word]) (λ ([x : Null]) : Null x)))"
+    ]
+  ],
+  "extraCases": [
+    [
+      "dup-inner-binder",
+      true,
+      "(define (test [w : Word]) : (= Word w w) (let ([f : (→ Word Word) (λ (x) x)]) : (= Word (f w) (f w)) (refl Word (f w))))"
+    ],
+    [
+      "capture-closure",
+      true,
+      "(define (keep [w : Word] [z : Word]) : Word (let ([f : (→ Word Word) (λ (t) w)]) : Word ((λ ([w : Word]) : Word (f w)) z))) (define (law [w : Word] [z : Word]) : (= Word (keep w z) w) (refl Word w))"
+    ],
+    [
+      "nonrecursive-rhs",
+      false,
+      "(define (bad [w : Word]) : Word (let ([x : Word x]) : Word w))"
+    ],
+    [
+      "rhs-outer-shadow",
+      true,
+      "(define (keep [w : Word] [z : Word]) : Word (let ([w : Word w]) : Word ((λ ([w : Word]) : Word w) z))) (define (law [w : Word] [z : Word]) : (= Word (keep w z) z) (refl Word z))"
+    ],
+    [
+      "before-type-substitution",
+      false,
+      "(define (bad [A : U] [w : A]) : Word (let ([A : U Word]) : A w))"
+    ],
+    [
+      "abstract-typed",
+      true,
+      "(define (test [w : Word]) : Word ((ann (λ (u) u) (Π ([u : Word]) Word)) w))"
+    ],
+    [
+      "let-type-dependent",
+      true,
+      "(define (ok [w : Word]) : Word (let ([A : U Word]) : A w))"
+    ],
+    [
+      "let-unused",
+      true,
+      "(define (ok [w : Word]) : Word (let ([u : Word w]) : Word w))"
+    ]
+  ],
+  "shadowCases": [
+    [
+      "canonical",
+      true,
+      "(define f (λ ([a : Word] [b : Null]) : Null b))",
+      "cmp"
+    ],
+    [
+      "same-nested",
+      true,
+      "(define f (λ ([x : Word]) (λ ([x : Null]) : Null x)))",
+      "cmp"
+    ],
+    [
+      "same-group",
+      true,
+      "(define f (λ ([x : Word] [x : Null]) : Null x))",
+      "cmp"
+    ],
+    [
+      "same-group-domain",
+      true,
+      "(define (f [w : Word] [x : U] [x : x]) : Word w) (define (use [w : Word]) : Word (f w Word w)) (define (law [w : Word]) : (= Word (use w) w) (refl Word w))"
+    ],
+    [
+      "pi-shadow",
+      true,
+      "(define (outer [w : Word]) : (Π ([x : U] [x : x]) Word) (λ (x x) w))"
+    ],
+    [
+      "wild-repeated-unused",
+      true,
+      "(define f (λ ([a : Word] [_ : U] [_ : Null] [b : Word]) : Word b))"
+    ],
+    [
+      "wild-reference",
+      true,
+      "(define f (λ ([a : Word] [_ : U] [_ : Null] [b : Word]) : Null _))"
+    ],
+    [
+      "record-no-shadow",
+      false,
+      "(record fields ([x : Word] [x : Word]) #:type-name Fields)"
+    ],
+    [
+      "sigma-no-shadow",
+      false,
+      "(define T : U (Σ ([x : Word] [x : Word]) Word))"
+    ],
+    [
+      "macro-hygiene",
+      true,
+      "(define-syntax-rule (make-f x) (λ ([x : Word] [t : Null]) : Word x)) (define f : (→ Word Null Word) (make-f t)) (define (law [w : Word]) : (= Word (f w null) w) (refl Word w))"
+    ],
+    [
+      "typed-group-caller",
+      true,
+      "(define (keep [w : Word] [z : Word]) : (= Word ((λ ([w : Word] [v : Word]) : Word v) z w) w) (refl Word w))"
+    ]
+  ],
+  "routeCases": [
+    [
+      "explicit-transparent-let",
+      [
+        true,
+        true,
+        true
+      ],
+      "(define (ok [w : Word]) : Word (let ([A : U Word]) : A w))"
+    ],
+    [
+      "bare-direct",
+      [
+        false,
+        true,
+        true
+      ],
+      "(define (ok [w : Word]) : Word ((λ (A) (ann w A)) Word))"
+    ],
+    [
+      "typed-direct",
+      [
+        false,
+        false,
+        true
+      ],
+      "(define (ok [w : Word]) : Word ((λ ([A : U]) : A w) Word))"
+    ],
+    [
+      "ann-direct",
+      [
+        false,
+        false,
+        false
+      ],
+      "(define (bad [w : Word]) : Word ((ann (λ (A) w) (Π ([A : U]) A)) Word))"
+    ],
+    [
+      "extra-zero-group",
+      [
+        false,
+        false,
+        false
+      ],
+      "(define (bad [w : Word]) : Word (((λ ([A : U]) : A w)) Word))"
+    ],
+    [
+      "nested-ann-body",
+      [
+        false,
+        true,
+        true
+      ],
+      "(define (ok [w : Word]) : Word ((λ (A) (ann w A)) (ann Word U)))"
+    ],
+    [
+      "opaque-rhs",
+      [
+        false,
+        false,
+        false
+      ],
+      "(define-opaque Alias : U Word) (define (bad [w : Word]) : Word ((λ (A) (ann w A)) (ann Alias U)))"
+    ],
+    [
+      "wrong-annotated-rhs",
+      [
+        false,
+        false,
+        false
+      ],
+      "(define (bad [w : Word]) : Word ((λ (x) (ann w Word)) (ann w Null)))"
+    ],
+    [
+      "bare-arg-no-synth",
+      [
+        false,
+        false,
+        false
+      ],
+      "(define (bad [w : Word]) : Word ((λ (x) (ann w Word)) (λ (u) u)))"
+    ],
+    [
+      "higher-explicit-arg",
+      [
+        false,
+        true,
+        true
+      ],
+      "(define (ok [w : Word]) : Word ((λ (f) (ann (f w) Word)) (ann (λ (x) x) (→ Word Word))))"
+    ],
+    [
+      "typed-group-normal",
+      [
+        true,
+        true,
+        true
+      ],
+      "(define (keep [w : Word] [z : Word]) : (= Word ((λ ([w : Word] [v : Word]) : Word v) z w) w) (refl Word w))"
+    ],
+    [
+      "untyped-group-no-synth",
+      [
+        false,
+        false,
+        false
+      ],
+      "(define (keep [w : Word] [z : Word]) : Word ((λ (w v) v) z w))"
+    ],
+    [
+      "untyped-no-result",
+      [
+        false,
+        false,
+        false
+      ],
+      "(define (ok [w : Word]) : Word ((λ (A x) x) Word w))"
+    ],
+    [
+      "macro-direct",
+      [
+        false,
+        false,
+        true
+      ],
+      "(define-syntax-rule (call-word f) (f Word)) (define (ok [w : Word]) : Word (call-word (λ ([A : U]) : A w)))"
+    ],
+    [
+      "macro-ann",
+      [
+        false,
+        false,
+        false
+      ],
+      "(define-syntax-rule (call-word f) ((ann f (Π ([A : U]) A)) Word)) (define (bad [w : Word]) : Word (call-word (λ ([A : U]) : A w)))"
+    ]
+  ],
+  "hashes": {
+    "elaborator.rkt": "77d832d6de3a551ecbf44e46552ded40acb7f15b",
+    "kernel.rkt": "6b9601a5d3f85a4315d18953f657ede06f4cacd7",
+    "private/check.rkt": "25a2256cb9558cff313f7a001e9b810a71bf8c11",
+    "private/checked-core.rkt": "5014467f3707f7f6af333baf5fde5440b0e07ca7",
+    "private/core.rkt": "208ee04349af2f5f7001c1a9a14a7d52346e0ab3",
+    "private/evidence-source.rkt": "7d6c54955683cdc97800c78184cd1b6e6689ee74",
+    "private/evidence.rkt": "4cfe6353efce5c5f258d368cd53a292f7ca0377e",
+    "private/normalize.rkt": "b5cbf555824179a56e8b3c7d2bc7971770dfc451",
+    "private/precise-evidence.rkt": "96202af0bccc478a3ef19b6005c6bf9f43193d72",
+    "private/scoped-evidence.rkt": "35e63eeaa193f1bae1d7f819fb5525d740e1c129",
+    "private/surface.rkt": "b1b43b25282443b151185e96063a84bbff1a5ec1"
+  }
+}

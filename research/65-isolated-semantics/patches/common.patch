@@ -1,0 +1,102 @@
+--- a/private/surface.rkt
++++ b/private/surface.rkt
+@@ -95,7 +95,7 @@
+ 
+ (begin-for-syntax
+   (define atoms '(U Word))
+-  (define specials '(Pi Π Sigma Σ lambda λ J split Pair pack cons car cdr Id = -> → ann))
++  (define specials '(Pi Π Sigma Σ lambda λ J split Pair pack cons car cdr Id = -> → ann let))
+   (define (like s d) (datum->syntax s d s s))
+   (define (fresh s) (like s (gensym (syntax-e s))))
+   (define (local-ref x env)
+@@ -180,12 +180,30 @@
+         (values (like where (list 'lambda (map car fields) e))
+                 (like where (list 'Pi g t)))))
+     (like where (list 'ann untyped type)))
+-  (define (typed-lambda-ascription expr)
++  ;; Research-only: recognize exactly a continuous chain, no macro expansion.
++  (define (typed-group? g)
++    (define xs (syntax->list g))
++    (and xs (andmap (lambda (f)
++                      (match (syntax->list f)
++                        [(list (? identifier?) colon _) (eq? (syntax-e colon) ':)]
++                        [_ #f]))
++                    xs)))
++  (define (typed-lambda-chain expr)
+     (match (syntax->list expr)
+       [(list op gs colon result bodies ...)
+        #:when (and (memq (syntax-e op) '(lambda λ))
+                    (eq? (syntax-e colon) ':))
+-       (typed-abstraction-ascription expr (list gs) result bodies)]
++       (list (list gs) result bodies)]
++      [(list op gs body)
++       #:when (and (memq (syntax-e op) '(lambda λ)) (typed-group? gs))
++       (match (typed-lambda-chain body)
++         [(list gs* result bodies) (list (cons gs gs*) result bodies)]
++         [_ #f])]
++      [_ #f]))
++  (define (typed-lambda-ascription expr)
++    (match (typed-lambda-chain expr)
++      [(list gs result bodies)
++       (typed-abstraction-ascription expr gs result bodies)]
+       [_ #f]))
+   ;; Recursively decompose only explicitly typed function headers. The
+   ;; innermost named head contributes the first parameter group.
+@@ -228,6 +246,16 @@
+        (define a (or (typed-lambda-ascription e)
+                      (and (ascription-parts e) e)))
+        (if a (ascribed-definition f op name a) (list f))]
++      [(list op header e)
++       #:when (and (memq (syntax-e op) '(define define-opaque))
++                   (not has-annotation?) (pair? (syntax-e header))
++                   (typed-lambda-chain e))
++       (define-values (fn gs) (typed-head header f))
++       (match (typed-lambda-chain e)
++         [(list gs* result bodies)
++          (if (andmap typed-group? gs)
++              (ascribed-definition f op fn (typed-abstraction-ascription f (append gs gs*) result bodies))
++              (list f))])]
+       [(list op header bodies ...)
+        #:when (and (memq (syntax-e op) '(define define-opaque)) (> (length bodies) 1))
+        (list (like f (list op header (sequence-body bodies f))))]
+@@ -430,11 +458,35 @@
+                 #:when (eq? (syntax-e colon) ':)
+                 (go (typed-lambda-ascription s))]
+                [(list (or 'lambda 'λ) params body)
+-                (define-values (ids env) (bind (or (syntax->list params)
+-                                                    (raise-syntax-error 'pre-pie "expected parameters" s))
+-                                                locals s))
+-                (if (null? ids) (go body env)
+-                    (like s (list op ids (go body env))))]
++                (define a (typed-lambda-ascription s))
++                (if a (go a)
++                    (let-values ([(ids env) (bind (or (syntax->list params)
++                                                     (raise-syntax-error 'pre-pie "expected parameters" s))
++                                                   locals s)])
++                      (if (null? ids) (go body env)
++                          (like s (list op ids (go body env))))))]
++               [(list 'let bindings colon result body)
++                #:when (eq? (syntax-e colon) ':)
++                (match (syntax->list bindings)
++                  [(list binding)
++                   (match (syntax->list binding)
++                     [(list (? identifier? x) mark T rhs)
++                      #:when (eq? (syntax-e mark) ':)
++                      (define-values (ids env) (bind (list x) locals s))
++                      (define t* (go T))
++                      (define e* (go rhs))
++                      (define b* (go result env))
++                      (define v* (go body env))
++                      (define eann (like rhs (list 'ann e* t*)))
++                      (define (sub p)
++                        (replace-identities p (list (cons (car ids) eann))))
++                      (define dummy (fresh (like s 'unused)))
++                      (like s (list (like s (list 'ann
++                                                (like s (list 'lambda (list dummy) (sub v*)))
++                                                (like s (list '-> t* (sub b*)))))
++                                    e*))]
++                     [_ (raise-syntax-error 'pre-pie "research let expects [name : type rhs]" s binding)])]
++                  [_ (raise-syntax-error 'pre-pie "research let expects exactly one binding" s bindings)])]
+                [(list (or 'split 'J) p motive branch)
+                 (define mm (or (syntax->list motive) '()))
+                 (define n (if (eq? head 'split) 1 2))
