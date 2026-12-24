@@ -1,0 +1,3 @@
+(: FunctorBetween (Pi ([K : (Sigma ([O : U] [H : (-> O O U)] [E : (Pi ([A : O] [B : O]) (-> (H A B) (H A B) U))] [unit : (Pi ([A : O]) (H A A))] [comp : (Pi ([A : O] [B : O] [C : O]) (-> (H B C) (H A B) (H A C)))]) (CategoryLaws O H E unit comp))] [L : (Sigma ([O : U] [H : (-> O O U)] [E : (Pi ([A : O] [B : O]) (-> (H A B) (H A B) U))] [unit : (Pi ([A : O]) (H A A))] [comp : (Pi ([A : O] [B : O] [C : O]) (-> (H B C) (H A B) (H A C)))]) (CategoryLaws O H E unit comp))]) U))
+(define (FunctorBetween K L)
+ (FunctorData (car K) (car (cdr K)) (car (cdr (cdr K))) (car (cdr (cdr (cdr K)))) (car (cdr (cdr (cdr (cdr K))))) (car L) (car (cdr L)) (car (cdr (cdr L))) (car (cdr (cdr (cdr L)))) (car (cdr (cdr (cdr (cdr L)))))))
