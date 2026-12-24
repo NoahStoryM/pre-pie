@@ -16,8 +16,8 @@
   (trans Word a b a p (back a b p)))
 
 (define (cong-example [x : Word] [y : Word] [p : (= Word x y)])
-  : (= (Pair Word Word) (cons x x) (cons y y))
-  (cong Word (Pair Word Word) (lambda (w) (cons w w)) x y p))
+  : (= (Pair Word Word) (pack x x) (pack y y))
+  (cong Word (Pair Word Word) (lambda (w) (pack w w)) x y p))
 (define (dependent-example [x : Word] [y : Word] [p : (= Word x y)])
   : (= (= Word y y)
        (transport Word (lambda (w) (= Word w w)) x y p (refl Word x))

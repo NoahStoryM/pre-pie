@@ -12,23 +12,23 @@
 ; These are ordinary small-type functions. Their laws are pointwise Id
 ; proofs, not function extensionality or definitional eta.
 (define (pair-swap [A : U] [B : U] [p : (Pair A B)]) : (Pair B A)
-  (cons (cdr p) (car p)))
+  (pack (cdr p) (car p)))
 
 (define (pair-swap-involutive [A : U] [B : U] [p : (Pair A B)])
   : (= (Pair A B) (pair-swap B A (pair-swap A B p)) p)
   (split p (z (= (Pair A B) (pair-swap B A (pair-swap A B z)) z))
-    ((a b) (refl (Pair A B) (cons a b)))))
+    ((a b) (refl (Pair A B) (pack a b)))))
 
 ; Direction is named by the resulting association.
 (define (pair-assoc-left [A : U] [B : U] [C : U]
                          [p : (Pair A (Pair B C))])
   : (Pair (Pair A B) C)
-  (cons (cons (car p) (car (cdr p))) (cdr (cdr p))))
+  (pack (pack (car p) (car (cdr p))) (cdr (cdr p))))
 
 (define (pair-assoc-right [A : U] [B : U] [C : U]
                           [p : (Pair (Pair A B) C)])
   : (Pair A (Pair B C))
-  (cons (car (car p)) (cons (cdr (car p)) (cdr p))))
+  (pack (car (car p)) (pack (cdr (car p)) (cdr p))))
 
 (define (pair-assoc-left-right [A : U] [B : U] [C : U]
                                [p : (Pair A (Pair B C))])
@@ -40,9 +40,9 @@
     ((a bc)
      (split bc
        (z (= (Pair A (Pair B C))
-             (pair-assoc-right A B C (pair-assoc-left A B C (cons a z)))
-             (cons a z)))
-       ((b c) (refl (Pair A (Pair B C)) (cons a (cons b c))))))))
+             (pair-assoc-right A B C (pair-assoc-left A B C (pack a z)))
+             (pack a z)))
+       ((b c) (refl (Pair A (Pair B C)) (pack a (pack b c))))))))
 
 (define (pair-assoc-right-left [A : U] [B : U] [C : U]
                                [p : (Pair (Pair A B) C)])
@@ -54,12 +54,12 @@
     ((ab c)
      (split ab
        (z (= (Pair (Pair A B) C)
-             (pair-assoc-left A B C (pair-assoc-right A B C (cons z c)))
-             (cons z c)))
-       ((a b) (refl (Pair (Pair A B) C) (cons (cons a b) c)))))))
+             (pair-assoc-left A B C (pair-assoc-right A B C (pack z c)))
+             (pack z c)))
+       ((a b) (refl (Pair (Pair A B) C) (pack (pack a b) c)))))))
 
 (define (pair-unit-left-intro [A : U] [a : A]) : (Pair Null A)
-  (cons null a))
+  (pack null a))
 (define (pair-unit-left-elim [A : U] [p : (Pair Null A)]) : A
   (cdr p))
 (define (pair-unit-left-intro-elim [A : U] [a : A])
@@ -71,11 +71,11 @@
     (z (= (Pair Null A) (pair-unit-left-intro A (pair-unit-left-elim A z)) z))
     ((u a)
      (J (unit-contract u)
-        (v h (= (Pair Null A) (cons null a) (cons v a)))
-        (refl (Pair Null A) (cons null a))))))
+        (v h (= (Pair Null A) (pack null a) (pack v a)))
+        (refl (Pair Null A) (pack null a))))))
 
 (define (pair-unit-right-intro [A : U] [a : A]) : (Pair A Null)
-  (cons a null))
+  (pack a null))
 (define (pair-unit-right-elim [A : U] [p : (Pair A Null)]) : A
   (car p))
 (define (pair-unit-right-intro-elim [A : U] [a : A])
@@ -87,5 +87,5 @@
     (z (= (Pair A Null) (pair-unit-right-intro A (pair-unit-right-elim A z)) z))
     ((a u)
      (J (unit-contract u)
-        (v h (= (Pair A Null) (cons a null) (cons a v)))
-        (refl (Pair A Null) (cons a null))))))
+        (v h (= (Pair A Null) (pack a null) (pack a v)))
+        (refl (Pair A Null) (pack a null))))))

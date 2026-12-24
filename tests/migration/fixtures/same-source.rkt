@@ -11,7 +11,7 @@
   (certificate (marked Word w (refl Word w))))
 (define (swap [p : (List Word Word)]) : (List Word Word)
   (match-define (list a b) p)
-  (list b a))
+  (pack b (pack a null)))
 (define (one-again [w : Word]) : (= Word (one-w (one w)) w)
   (refl Word w))
 (define (empty-again) : Empty (empty))

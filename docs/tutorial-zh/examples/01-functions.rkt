@@ -9,7 +9,7 @@
 (define (Twice [F : (-> U U)] [A : U]) : U (F (F A)))
 (: Four U)
 (define Four (Twice Diagonal Word))
-(define (four [x : Word]) : Four (cons (cons x x) (cons x x)))
+(define (four [x : Word]) : Four (pack (pack x x) (pack x x)))
 
 (: folded (Π () (-> Word Word)))
 (define (folded) (word-id))

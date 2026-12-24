@@ -1,7 +1,7 @@
 #lang pre-pie
 ; The underlying dependent pair, independently of record notation.
 (define (bundle [x : Word]) : (Σ ([A : U]) A)
-  (cons Word x))
+  (pack Word x))
 (define (choose [p : (Σ ([A : U]) A)]) : (car p) (cdr p))
 
 (record marked

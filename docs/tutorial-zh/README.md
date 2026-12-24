@@ -1,6 +1,6 @@
 # Pre-Pie 入门：用 Base 写数学程序
 
-面向熟悉 Racket / Typed Racket 的程序员。学习重点是**普通定义、类型依赖、证明和派生语法**，而不是实现细节。本教程使用已合入 master 的阶段一正式 collection，保留 [#61 的隔离 Base 原型](https://github.com/NoahStoryM/pre-pie/pull/61) 的数学语义与 [研究汇流基线](https://github.com/NoahStoryM/pre-pie/tree/0b2051ecc0fd0459f1b114385de3bb2db1c1031e/docs/tutorial-zh-base-candidate) 的已验收内容，并新增普通数学库。它承接 [#45 的冻结中文教程（旧版，完整历史）](https://github.com/NoahStoryM/pre-pie/tree/0ee1e3ae10d9acd60398ae2879a82ba3aee09486/docs/tutorial-zh)。**这是已合入 master 的阶段一正式开发基线，尚未发布版本。**
+面向熟悉 Racket / Typed Racket 的程序员。学习重点是**普通定义、类型依赖、证明和派生语法**，而不是实现细节。本教程使用已合入 master 的阶段一正式 collection，保留 [#61 的隔离 Base 原型](https://github.com/NoahStoryM/pre-pie/pull/61) 的数学语义与 [研究汇流基线](https://github.com/NoahStoryM/pre-pie/tree/0b2051ecc0fd0459f1b114385de3bb2db1c1031e/docs/tutorial-zh-base-candidate) 的已验收内容，并新增普通数学库。它承接 [#45 的冻结中文教程（旧版，完整历史）](https://github.com/NoahStoryM/pre-pie/tree/0ee1e3ae10d9acd60398ae2879a82ba3aee09486/docs/tutorial-zh)。**本文档为下一次 Base 迁移候选，建立在已合入 master 的阶段一基线上；尚未合并或发版。**
 
 ## 0. 运行和阅读方式
 
@@ -54,7 +54,20 @@ python3 docs/tutorial-zh/run.py --recheck
 
 `A : U` 表示 A 是一个小类型，后一个参数 x 的类型依赖 A。`(id Word)` 部分应用后是 Word → Word 的函数。这里 `Word` 是抽象的小类型，而不是整数常量。没有现成的 Word 数值、算术或机器地址操作可用。
 
-两种函数标注风格相同：独立 `:` 与内联的 Typed Racket 风格都展开到带类型的 λ；实验另做了 scoped core 的精确相等对照。`ann` 是**表达式**类型标注，例如 `(ann (lambda (x) x) (-> Word Word))`，但当前表层顶层仍要求独立签名或内联函数标注；裸 `(define v (ann e T))` 暂时不作为第三种独立声明形式（见反例 16）。
+显式类型写法共享同一个带类型的定义：独立签名、内联具名函数、带类型的匿名 λ，以及表达式标注 ann。下面是 [完整实际示例](examples/07-typed-lambda.rkt) 的片段：
+
+```racket
+(define (id1 [A : U] [x : A]) : A x)
+(define id2 (λ ([A : U] [x : A]) : A x))
+(define id3 (ann (λ (A x) x) (Π ([A : U] [x : A]) A)))
+(: id4 (Π ([A : U] [x : A]) A))
+(define id4 (lambda (A x) x))
+(define id5 : (Π ([A : U] [x : A]) A) (λ (A x) x))
+(define ((id6 [A : U]) [x : A]) : A x)
+```
+
+带类型的匿名 λ（λ 或 lambda）派生为 `(ann (λ (A x) x) (Π ([A : U] [x : A]) A))`，因此也可直接作为表达式，例如 `((λ ([x : Word]) : Word x) w)`（w : Word）。顶层 `(define v : T e)`、直接显式 `(define v (ann e T))` 与 `(: v T)` 后接 `(define v e)` 检查同一个 e 和 T；若独立签名后的 RHS 本身是 ann 或带类型 λ，则内外两个标注都检查，不丢掉错误断言；不要重复书写独立签名与内联变量或具名函数签名。仍不支持无标注的普通顶层综合或从任意宏产生的 RHS 自动建立定义（见反例 16）。嵌套显式具名函数头从内到外保留每组绑定：
+`(define ((id [A : U]) [x : A]) : A x)` 表示先抽象 A，再抽象 x。分组不是固定运行期元数；组内普通名称不能重名，跨组允许词法遮蔽。`_` 是每次独立占一个位置且不可引用的匿名绑定，可重复；空组同样折叠。当前仅新增显式带类型的嵌套函数头（语法递归，不是递归函数定义），不支持普通未标注嵌套头。
 
 `(-> A B C)` 是非依赖函数类型，等于 A → (B → C)；`(f a b)` 依次应用。类型构造也可用普通函数表示，例如（完整文件内的片段）：
 
@@ -71,34 +84,46 @@ python3 docs/tutorial-zh/run.py --recheck
 
 完整文件：[02-products.rkt](examples/02-products.rkt)。
 
-`(Pair A B)` 是非依赖二元积，`Pairof` 是别名。构造使用 `cons`（旧 `pack` 仍可用），用 `car` / `cdr` 投影：
+`(Pair A B)` 是非依赖二元积，`Pairof` 是别名。构造的基本能力由期待类型驱动的 `pack` 提供，用 `car` / `cdr` 投影：
 
 ```racket
 (define (second [p : (Pair Word Word)]) : Word (cdr p))
 (define (first [x : Word]) : Word
-  (car (ann (cons x null) (Pair Word Null))))
+  (car (ann (pack x null) (Pair Word Null))))
 ```
 
-为什么需要 `ann`？一般的 `cons` 没有预期 Σ 类型，不能从两个值随意猜出依赖族。`(car (cons x null))` 会拒绝；一旦知道整体类型，便能检查构造。非空 `list` 同理。它们是检查式构造语法，不是可裸取或部分应用的普通一等函数；已知依赖 telescope 的记录构造器则可以部分应用。
+为什么需要 `ann`？`pack` 的两个值不能唯一确定任意依赖族。在函数结果已有明确 Σ 类型时无需重复标注。新的 `cons` 则是普通透明函数，显式接受小类型、元素、类型族和尾值：
 
-这里的 List 是**定长、异构**积，由普通卫生宏派生：
+```racket
+(define (duplicate [A : U] [a : A]) : (Pair A A)
+  (cons A a (λ ([_ : A]) : U A) a))
+```
+
+`cons` 可以部分应用、重命名或作为普通参数。大 Σ 不能强行通过小族 `A : U, F : A → U` 构造，使用 `pack` 或以下 list*。旧 `(cons a b)` 须改成 `(pack a b)`，不再保留旧解释。
+
+这里的 List 是定长异构积，`List*` 为显式尾类型形式：
 
 | 表达 | 展开 |
 | --- | --- |
 | `(List)` | `Null` |
 | `(List A)` | `(Pair A Null)` |
 | `(List A B)` | `(Pair A (Pair B Null))` |
-| `(list a b)` | `(cons a (cons b null))` |
+| `(List* A B)` | `(Pair A B)` |
+| `(List* A)` | `A` |
+| `(list Word a Word b)` | `(ann (pack a (pack b null)) (List Word Word))`（相应匿名 Σ） |
+| `(list* Word a Word b)` | `(ann (pack a b) (Pair Word Word))` |
 
-`Null` 与 `null` 已通过现有 Π、Σ、Id 派生；没有增加单位类型原语。`(List Word)` 不是 Word，它还有一个 Null 尾端。不是任意长度的递归运行期 List。
+`list*`/`list` 是依赖构造宏，接收交错的类型和值。例如 `A : U, a : A` 时 `(list* U A A a)` 的类型是 `(Σ ([T : U]) T)`，最后一组是尾类型和尾值，不再包装一层。在后续类型中，前缀若是经原生卫生宏展开后的已有变量，则按绑定身份抽象；重复前缀按顺序遮蔽，值仍在原作用域。一般表达式不自动猜测依赖；固定 Null 尾不作为锚，也不会被抽象。`(list)` 就是一个 Null 项，`list*` 至少一组。
+
+`Null` 与 `null` 通过现有 Π、Σ、Id 派生；没有增加单位类型原语。`(List Word)` 不是 Word，它还有一个 Null 尾端。并非任意长度的递归运行期 List。
 
 ```racket
 (define (swap [p : (List Word Word)]) : (List Word Word)
   (match-define (list a b) p)
-  (list b a))
+  (list Word b Word a))
 ```
 
-此模式不可失败：长度和 Null 尾端必须符合类型。`match` 也可用单个子句 `(match p [(list a b) (list b a)])`。当前只支持这里这种定长 List 或 Record 的标识符模式（可用 `_` 忽略字段），不支持一般的失败、多分支、字面量或嵌套模式匹配。
+模式写法仍为 `(list a b)`，不需要交错类型。此模式不可失败：长度和 Null 尾端必须符合类型。`match` 同样支持单个子句，目前只支持定长 List 或 Record 的标识符模式（可用 `_` 忽略字段），不支持一般的失败、多分支、字面量或嵌套模式匹配。
 
 ## 3. 依赖 Record：将数据与证明一起包装
 
@@ -136,7 +161,7 @@ python3 docs/tutorial-zh/run.py --recheck
     [(marked A x proof) proof]))
 ```
 
-这里 `mark-word` 是文件中已定义的部分应用。List 模式若看不见 `List ...` 形状，可给 scrutinee 写 `ann`。多个局部 match-define 的后续层可能还需普通 `: Result` 和可见 List 类型。当前不承诺通用 motive 推断。
+这里 `mark-word` 是文件中已定义的部分应用。List 模式若看不见 `List ...` 形状，可给 scrutinee 写 `ann`。多个局部 match-define 的后续层可能还需普通 `: Result` 和可见 List 类型。跨 λ 组若发生名称遮蔽，不能安全借用外层原始 List 类型时也会保守拒绝，请换名或显式给出正确类型。当前不承诺通用 motive 推断。
 
 ## 4. 相等证明：refl 不会替你猜定理
 
@@ -226,9 +251,9 @@ Racket 的 `require/provide` 管理原生绑定；`imports` 指明允许进入�
 | --- | --- |
 | 01、04、11 | 大/小类型分层；U 非 U 居民；公开 refl 不接受 U |
 | 02、03、05、06、07 | 不能凭 refl 证明任意等式、使用私有证明入口、揭开 opaque 或假设 η |
-| 08、09、10 | 零元 λ 不是 thunk，cons 必须有预期类型，List 模式不能忽略错误尾端 |
+| 08、09、10 | 零元 λ 不是 thunk，pack 必须有预期类型，List 模式不能忽略错误尾端 |
 | 12、13 | type-name 必须明确，依赖字段证据必须符合类型 |
-| 14、15、16、17 | 当前表层限制：一般 motive 推断、schema 导出、裸 ann 顶层定义、名义 Struct |
+| 14、15、16、17 | 当前表层限制：一般 motive 推断、schema 导出、无显式标注的顶层定义、名义 Struct |
 | 18、19、20 | Null 收缩不是判断 η；普通小类型库不接受大载体；积的同构不是类型定义相等 |
 
 检查器报错位置仍关联源码；内部规范名可能出现在诊断。**预算耗尽表示没有得到判断，不是数学反例。** 教程 runner 不把预算耗尽当作预期类型拒绝。
@@ -237,12 +262,13 @@ Racket 的 `require/provide` 管理原生绑定；`imports` 指明允许进入�
 
 | 冻结旧教程 | 本教程 |
 | --- | --- |
-| `pack` | 首选 `cons`（旧别名仍可用） |
+| 旧 `(cons a b)` / `pack` | `(pack a b)`；新的 cons 为一等小类型族构造函数 |
+| 旧 `(list a b)` 表达式 | `(list A a B b)` 或明确期待类型下 `(pack a (pack b null))`；模式不变 |
 | `Id` | 首选 `=`（同数学形成规则） |
 | `(record Typed ...)` 与 `(Record Typed)` | `(record typed ... #:type-name Typed)` 与类型位置 Typed |
 | `make-record/get/split-record` | 普通构造器/访问器，首选 match 或 match-define |
 | 最后一字段直接终止 | 每字段为 Σ head，固定 Null 尾端；这是表示差异，不是判断相等 |
 | 旧表层拒绝空 Sigma/空 record | 当前空 Σ 折叠；空记录对应 Null |
-| 独立签名为主 | 亦可内联 Typed Racket 风格函数标注 |
+| 独立签名为主 | 亦可内联具名/匿名 λ 及显式 ann 定义 |
 
-旧 #45 所用 collection、语法及验收记录依旧可独立取用；本教程没有覆盖或删除它。术语上，当前 Base 已随阶段一迁移合入 master，尚未发布版本；一般类型/依赖 motive 推断、Refine/Coarsen、完整宇宙层级、线性资源、Storage 与运行后端都**未因此加入**。更深入可读 [历史原型说明](https://github.com/NoahStoryM/pre-pie/blob/0b2051ecc0fd0459f1b114385de3bb2db1c1031e/research/experiments/base-surface-next/README.md) 和 [冻结核心规范](../../spec/core.md)。
+旧 #45 所用 collection、语法及验收记录依旧可独立取用；本教程没有覆盖或删除它。术语上，阶段一基线已合入 master，本次后续 Base 候选尚未合并或发布；一般类型/依赖 motive 推断、Refine/Coarsen、完整宇宙层级、线性资源、Storage 与运行后端都**未因此加入**。更深入可读 [历史原型说明](https://github.com/NoahStoryM/pre-pie/blob/0b2051ecc0fd0459f1b114385de3bb2db1c1031e/research/experiments/base-surface-next/README.md) 和 [冻结核心规范](../../spec/core.md)。

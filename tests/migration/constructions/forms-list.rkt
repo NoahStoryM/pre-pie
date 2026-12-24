@@ -1,0 +1,13 @@
+#lang pre-pie
+(define (dependent [A : U] [a : A]) : (Σ ([x : A]) (= A x x))
+  (list* A a (= A a a) (refl A a)))
+(define (large [A : U] [a : A]) : (Σ ([T : U]) T) (list* U A A a))
+(define (fixed [a : Word]) : (List Word Word) (list Word a Word a))
+(define (shadow [a : Word]) : (Σ ([x : Word] [y : Word]) (= Word y y))
+  (list* Word a ((ann (λ (z) Word) (-> Word U)) a) a (= Word a a) (refl Word a)))
+(define fixed-null : (Pair U Null) (list U Null))
+(define nested-null : (Pair U Null) (list* U Null (List) null))
+(define explicit-null : (Σ ([T : U]) T) (list* U Null Null null))
+(define (anon [a : Word] [_ : Null] [_ : Word]) : Word a)
+(define (anonymous-sigma [a : Word]) : (Σ ([_ : Word]) Word) (pack a a))
+(define generated-prefix : (Pair U Null) (list* U (List) Null null))

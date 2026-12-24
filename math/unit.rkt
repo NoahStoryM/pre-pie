@@ -6,7 +6,7 @@
 (define (unit-elim [C : (-> Null U)] [k : (C null)] [p : Null])
   : (C p)
   (split p (z (C z))
-    ((x e) (J e (y q (C (cons y q))) k))))
+    ((x e) (J e (y q (C (pack y q))) k))))
 
 (define (unit-contract [p : Null]) : (= Null null p)
   (unit-elim (lambda (z) (= Null null z)) (refl Null null) p))

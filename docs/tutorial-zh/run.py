@@ -1,4 +1,4 @@
-"""Instantiate the migration-candidate tutorial without installing a collection."""
+"""Instantiate the tutorial without installing a collection."""
 from pathlib import Path
 import argparse
 import os
@@ -16,7 +16,7 @@ ARGS = PARSER.parse_args()
 POS = [HERE/"examples"/name for name in [
     "01-functions.rkt", "02-products.rkt", "03-records.rkt",
     "04-equality.rkt", "05-provider.rkt", "05-facade.rkt", "05-client.rkt",
-    "06-math-library.rkt", "ctp/endomorphisms.rkt", "ctp/client.rkt",
+    "06-math-library.rkt", "07-typed-lambda.rkt", "ctp/endomorphisms.rkt", "ctp/client.rkt",
 ]]
 NEG = {
     "01-universe.rkt": "U is a large type, not an inhabitant of U",
@@ -27,14 +27,14 @@ NEG = {
     "06-opaque-J.rkt": "type mismatch",
     "07-no-eta.rkt": "type mismatch",
     "08-no-thunk.rkt": "type mismatch",
-    "09-cons-synth.rkt": "pack needs a Sigma type to check against",
+    "09-pack-synth.rkt": "pack needs a Sigma type to check against",
     "10-list-tail.rkt": "type mismatch",
     "11-large-record.rkt": "large type is not an inhabitant of U",
     "12-type-name.rkt": "#:type-name Type",
     "13-wrong-proof.rkt": "type mismatch",
     "14-motive-limit.rkt": "expected result not syntactically available",
     "15-schema-export.rkt": "provided identifier is not defined or required",
-    "16-ann-definition-limit.rkt": "expected record or annotated definition",
+    "16-untyped-definition-limit.rkt": "expected record or annotated definition",
     "17-struct-limit.rkt": "expected record or annotated definition",
     "18-unit-eta.rkt": "type mismatch",
     "19-large-math.rkt": "U is a large type, not an inhabitant of U",
