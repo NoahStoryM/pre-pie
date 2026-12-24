@@ -1,0 +1,91 @@
+#lang pre-pie
+(require "unit.rkt")
+(imports unit-contract)
+(provide pair-swap pair-swap-involutive
+         pair-assoc-left pair-assoc-right pair-assoc-left-right
+         pair-assoc-right-left
+         pair-unit-left-intro pair-unit-left-elim
+         pair-unit-left-intro-elim pair-unit-left-elim-intro
+         pair-unit-right-intro pair-unit-right-elim
+         pair-unit-right-intro-elim pair-unit-right-elim-intro)
+
+; These are ordinary small-type functions. Their laws are pointwise Id
+; proofs, not function extensionality or definitional eta.
+(define (pair-swap [A : U] [B : U] [p : (Pair A B)]) : (Pair B A)
+  (cons (cdr p) (car p)))
+
+(define (pair-swap-involutive [A : U] [B : U] [p : (Pair A B)])
+  : (= (Pair A B) (pair-swap B A (pair-swap A B p)) p)
+  (split p (z (= (Pair A B) (pair-swap B A (pair-swap A B z)) z))
+    ((a b) (refl (Pair A B) (cons a b)))))
+
+; Direction is named by the resulting association.
+(define (pair-assoc-left [A : U] [B : U] [C : U]
+                         [p : (Pair A (Pair B C))])
+  : (Pair (Pair A B) C)
+  (cons (cons (car p) (car (cdr p))) (cdr (cdr p))))
+
+(define (pair-assoc-right [A : U] [B : U] [C : U]
+                          [p : (Pair (Pair A B) C)])
+  : (Pair A (Pair B C))
+  (cons (car (car p)) (cons (cdr (car p)) (cdr p))))
+
+(define (pair-assoc-left-right [A : U] [B : U] [C : U]
+                               [p : (Pair A (Pair B C))])
+  : (= (Pair A (Pair B C))
+       (pair-assoc-right A B C (pair-assoc-left A B C p)) p)
+  (split p
+    (z (= (Pair A (Pair B C))
+          (pair-assoc-right A B C (pair-assoc-left A B C z)) z))
+    ((a bc)
+     (split bc
+       (z (= (Pair A (Pair B C))
+             (pair-assoc-right A B C (pair-assoc-left A B C (cons a z)))
+             (cons a z)))
+       ((b c) (refl (Pair A (Pair B C)) (cons a (cons b c))))))))
+
+(define (pair-assoc-right-left [A : U] [B : U] [C : U]
+                               [p : (Pair (Pair A B) C)])
+  : (= (Pair (Pair A B) C)
+       (pair-assoc-left A B C (pair-assoc-right A B C p)) p)
+  (split p
+    (z (= (Pair (Pair A B) C)
+          (pair-assoc-left A B C (pair-assoc-right A B C z)) z))
+    ((ab c)
+     (split ab
+       (z (= (Pair (Pair A B) C)
+             (pair-assoc-left A B C (pair-assoc-right A B C (cons z c)))
+             (cons z c)))
+       ((a b) (refl (Pair (Pair A B) C) (cons (cons a b) c)))))))
+
+(define (pair-unit-left-intro [A : U] [a : A]) : (Pair Null A)
+  (cons null a))
+(define (pair-unit-left-elim [A : U] [p : (Pair Null A)]) : A
+  (cdr p))
+(define (pair-unit-left-intro-elim [A : U] [a : A])
+  : (= A (pair-unit-left-elim A (pair-unit-left-intro A a)) a)
+  (refl A a))
+(define (pair-unit-left-elim-intro [A : U] [p : (Pair Null A)])
+  : (= (Pair Null A) (pair-unit-left-intro A (pair-unit-left-elim A p)) p)
+  (split p
+    (z (= (Pair Null A) (pair-unit-left-intro A (pair-unit-left-elim A z)) z))
+    ((u a)
+     (J (unit-contract u)
+        (v h (= (Pair Null A) (cons null a) (cons v a)))
+        (refl (Pair Null A) (cons null a))))))
+
+(define (pair-unit-right-intro [A : U] [a : A]) : (Pair A Null)
+  (cons a null))
+(define (pair-unit-right-elim [A : U] [p : (Pair A Null)]) : A
+  (car p))
+(define (pair-unit-right-intro-elim [A : U] [a : A])
+  : (= A (pair-unit-right-elim A (pair-unit-right-intro A a)) a)
+  (refl A a))
+(define (pair-unit-right-elim-intro [A : U] [p : (Pair A Null)])
+  : (= (Pair A Null) (pair-unit-right-intro A (pair-unit-right-elim A p)) p)
+  (split p
+    (z (= (Pair A Null) (pair-unit-right-intro A (pair-unit-right-elim A z)) z))
+    ((a u)
+     (J (unit-contract u)
+        (v h (= (Pair A Null) (cons a null) (cons a v)))
+        (refl (Pair A Null) (cons a null))))))

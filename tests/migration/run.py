@@ -1,0 +1,214 @@
+"""Independent migration acceptance; every command uses the actual selected collection."""
+from pathlib import Path
+import argparse, ast, hashlib, json, os, re, shutil, subprocess, sys, tempfile, time
+
+HERE = Path(__file__).resolve().parent
+ROOT = HERE.parents[1]
+PIN = "0b2051ecc0fd0459f1b114385de3bb2db1c1031e"
+MASTER = "397a83b9d241b3708985aefd8dea93778f088b66"
+WABT_SHA = "4aa0929db06c2376cc76f6d9e920dbde2ea6f1fd55bbaed6cd65167e9e39ecd3"
+p = argparse.ArgumentParser(description=__doc__)
+p.add_argument("group", choices=("core", "evidence", "surface", "math", "docs", "heavy"))
+p.add_argument("--reference", type=Path, required=True)
+p.add_argument("--output", type=Path, required=True)
+p.add_argument("--racket", default=os.getenv("RACKET", "racket"))
+p.add_argument("--pre-racket-root", type=Path, default=os.getenv("PRE_RACKET_ROOT"))
+p.add_argument("--wabt-bin", type=Path, default=os.getenv("WABT_BIN"))
+args = p.parse_args()
+ref = args.reference.resolve()
+out = args.output.resolve()
+out.mkdir(parents=True, exist_ok=False)
+racket = Path(shutil.which(args.racket) or args.racket).absolute()
+raco = racket.parent / "raco"
+if not racket.is_file() or not raco.is_file():
+    raise SystemExit("BLOCKED: Racket/raco missing")
+def git(repo, *rest):
+    return subprocess.check_output(["git", "-C", str(repo), *rest], text=True).strip()
+if git(ref, "rev-parse", "HEAD") != PIN or git(ref, "status", "--porcelain", "--untracked-files=no"):
+    raise SystemExit("BLOCKED: reference must be clean and pinned")
+if git(ROOT, "status", "--porcelain", "--untracked-files=no"):
+    raise SystemExit("BLOCKED: candidate tracked tree must be clean")
+head = git(ROOT, "rev-parse", "HEAD")
+tree = git(ROOT, "rev-parse", "HEAD^{tree}")
+racket_version = subprocess.check_output([str(racket), "--version"], text=True).strip()
+if not re.search(r"\bv9\.3\b", racket_version):
+    raise SystemExit("BLOCKED: requires Racket CS9.3")
+metadata = {"candidate": head, "tree": tree, "reference": PIN, "racket": racket_version, "group": args.group}
+(out/"subject.json").write_text(json.dumps(metadata, indent=2) + "\n")
+base_env = dict(os.environ)
+for key in ("PLTCOLLECTS", "PREPIE_PRINT_EXPANSION", "PREPIE_VERIFY_SOURCE",
+            "PREPIE_EVIDENCE_CHECK", "PREPIE_PRECISE_CHECK"):
+    base_env.pop(key, None)
+base_env.update(PATH=str(racket.parent)+os.pathsep+base_env.get("PATH", ""), RACKET=str(racket), RACO=str(raco))
+logs = out / "logs"; logs.mkdir()
+records = []
+def run(name, cmd, *, env=None, cwd=ROOT, reject=None, source=None, required=(), forbidden=(), timeout=180):
+    started = time.monotonic()
+    cmd = list(map(str, cmd))
+    try:
+        result = subprocess.run(cmd, cwd=cwd, env=base_env | (env or {}), text=True,
+                                stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=timeout)
+        code, text = result.returncode, result.stdout
+        if reject is None:
+            ok = code == 0 and all(mark in text for mark in required) and all(mark not in text for mark in forbidden)
+        else:
+            ok = (code != 0 and reject in text and "budget exhausted" not in text
+                  and (source is None or re.search(re.escape(source.name)+r":\d+:\d+:", text)))
+        status = ("EXPECTED-REJECTION" if reject is not None else "PASS") if ok else "FAIL"
+    except subprocess.TimeoutExpired as exc:
+        text = exc.stdout.decode(errors="replace") if isinstance(exc.stdout, bytes) else str(exc.stdout or "")
+        code, status, ok = None, "BLOCKED-TIMEOUT", False
+    (logs/(name+".log")).write_text(text)
+    records.append({"name":name,"command":cmd,"cwd":str(cwd),"exit":code,"status":status,
+                    "seconds":round(time.monotonic()-started,3),"diagnostic":reject,
+                    "required":list(required)})
+    (out/"receipt.json").write_text(json.dumps(metadata | {"steps":records}, indent=2)+"\n")
+    print(status, name, flush=True)
+    if not ok:
+        raise SystemExit(f"unexpected result: {name}: see {logs/(name+'.log')}")
+    return text
+
+exp = ref / "research/experiments"
+old_collection = exp / "base-surface-next"
+legacy_collection = exp / "pre-pie-surface"
+closeout = ref / "research/closeout"
+coarse = exp / "checked-core/evidence/file-check.rkt"
+precise = exp / "checked-core/sharing/compare.rkt"
+def collect_env(path):
+    return {"PLTCOLLECTS":str(path)+os.pathsep}
+def trace(file_name, source, env, audit=False):
+    text = run(file_name, [racket, source], env=env | {"PREPIE_PRINT_EXPANSION":"1"}
+               | ({"PREPIE_VERIFY_SOURCE":"1"} if audit else {}),
+               required=("PREPIE_INDEPENDENT_SOURCE_VERIFIED",) if audit else (),
+               forbidden=() if audit else ("PREPIE_INDEPENDENT_SOURCE_VERIFIED",))
+    blocks = re.findall(r"PREPIE_CHECKED_SOURCE_BEGIN\n(.*?)PREPIE_CHECKED_SOURCE_END\n", text, re.S)
+    if not blocks: raise SystemExit("missing checked source closure: "+file_name)
+    if audit and text.count("PREPIE_INDEPENDENT_SOURCE_VERIFIED\n") != len(blocks):
+        raise SystemExit("not every closure has independent success: "+file_name)
+    path = out/(file_name+".pp"); path.write_text(blocks[-1])
+    return path
+def independent_replay(label, tracefile):
+    run(label+"-coarse", [racket,coarse,"--budget","100000000","--no-prefix-rechecks",tracefile],
+        cwd=ref,required=("independent signature pass",))
+    run(label+"-precise", [racket,precise,"--budget","100000000","--no-prefix-rechecks","--compare-coarse",tracefile],
+        cwd=ref,required=("precise verify pass",))
+def compare(label, old, new):
+    run(label+"-scoped", [racket,HERE/"scoped-diff.rkt",ref,old,new],required=("exact scoped declarations",))
+
+# Build a fresh real single-collection mount, separate from the old research
+# collections. No package registration or shared installation is mutated.
+with tempfile.TemporaryDirectory(prefix="pre-pie-migration-") as temp:
+    mount = Path(temp)
+    (mount/"pre-pie").symlink_to(ROOT, target_is_directory=True)
+    formal_env = collect_env(mount)
+    # Assert selected module paths, so no installed pre-pie fallback can
+    # impersonate either implementation under test.
+    def origin(name,env,expected):
+        text=run(name,[racket,"-e","(require syntax/modresolve) (displayln (resolve-module-path 'pre-pie/lang/reader #f))"],env=env)
+        path=Path(text.strip()).resolve()
+        if path != expected.resolve(): raise SystemExit(f"wrong collection origin: {path}, expected {expected}")
+    if args.group in ("surface","math","docs"):
+        origin("formal-origin",formal_env,ROOT/"lang/reader.rkt")
+        origin("reference-origin",collect_env(old_collection),old_collection/"pre-pie/lang/reader.rkt")
+    if args.group=="core":
+        for file in ("main.rkt","private/core.rkt","private/check.rkt","private/normalize.rkt",
+                     "tests/core-test.rkt","tests/cli.sh"):
+            expected = subprocess.check_output(["git","-C",str(ref),"show",MASTER+":"+file])
+            if (ROOT/file).read_bytes()!=expected:
+                raise SystemExit("frozen file changed: "+file)
+        run("core-rackunit",[raco,"test",ROOT/"tests/core-test.rkt"],required=("156 tests passed",))
+        run("legacy-cli",["bash","tests/cli.sh"])
+        run("raw-ordinary",[racket,ROOT/"main.rkt",HERE/"fixtures/ordinary.pp"])
+    elif args.group=="evidence":
+        run("ordinary-api",[racket,HERE/"ordinary-api.rkt",HERE/"fixtures/ordinary.pp"],
+            required=("PASS source-only/independent verified distinction",))
+        run("formal-check-boundary",[raco,"test",HERE/"check-boundary.rkt"])
+        run("formal-kernel-reference",[racket,HERE/"kernel-reference.rkt"],required=("TOTAL 46",))
+        run("formal-kernel-independent-reference",[racket,HERE/"kernel-independent-reference.rkt"],required=("INDEPENDENT-TOTAL 30",))
+        run("formal-typed-math",[racket,HERE/"replay-source.rkt","--budget","100000000",
+            exp/"typed-base-math/ordinary.pp",exp/"typed-base-math/ctp-finite.pp"],required=("35 declarations","30 declarations"))
+        # Identical raw source is independently checked by the two frozen research verifiers.
+        independent_replay("ordinary-reference",HERE/"fixtures/ordinary.pp")
+        for file in ("check.rkt","independent-check.rkt"):
+            run("historical-"+file,[racket,exp/"checked-core"/file],cwd=ref)
+        for directory in ("evidence","sharing"):
+            run("historical-"+directory,["sh",exp/"checked-core"/directory/"run-regression.sh"],cwd=ref)
+    elif args.group=="surface":
+        for file in ("same-source.rkt","client.rkt"):
+            label=Path(file).stem
+            src=HERE/"fixtures"/file
+            old=trace(label+"-reference",src,collect_env(old_collection))
+            new=trace(label+"-formal",src,formal_env)
+            audited=trace(label+"-formal-audit",src,formal_env,audit=True)
+            compare(label+"-old-new",old,new)
+            compare(label+"-source-audit",new,audited)
+            independent_replay(label+"-audit",audited)
+        negatives = {"annotation.rkt":"type mismatch",
+                     "large-type.rkt":"large type is not an inhabitant of U",
+                     "ordinary-cons.rkt":"unbound mathematical name","opacity.rkt":"type mismatch",
+                     "private-refl.rkt":"private proof introduction","no-eta.rkt":"type mismatch"}
+        for file,diagnostic in negatives.items():
+            src=HERE/"negative"/file
+            run("ref-negative-"+file,[racket,src],env=collect_env(old_collection),reject=diagnostic,source=src)
+            for audited in (False,True):
+                run("formal-negative-"+("audit-" if audited else "")+file,[racket,src],
+                    env=formal_env | ({"PREPIE_VERIFY_SOURCE":"1"} if audited else {}),
+                    reject=diagnostic,source=src)
+        old_record=HERE/"fixtures/old-record.rkt"
+        run("old-record-original",[racket,old_record],env=collect_env(legacy_collection))
+        run("old-record-formal-documented-delta",[racket,old_record],env=formal_env,
+            reject="#:type-name Type",source=old_record)
+        # Reuse exact history fixture data, not the old adapter's hardcoded
+        # collection resolution. Explicitly select formal collection for
+        # the same positive and negative source files.
+        table={}
+        module=ast.parse((old_collection/"check.py").read_text())
+        for statement in module.body:
+            if isinstance(statement,ast.Assign):
+                for target in statement.targets:
+                    if isinstance(target,ast.Name) and target.id in ("POS","NEG"):
+                        table[target.id]=ast.literal_eval(statement.value)
+        if len(table.get("POS",[]))!=9 or len(table.get("NEG",{}))!=31:
+            raise SystemExit("unexpected pinned fixture manifest")
+        for rel in table["POS"]:
+            label=rel.replace("/","-").replace(".rkt","")
+            src=old_collection/"examples"/rel
+            # Same old/new program, both truly instantiated, formal actual
+            # audit mode. Canonical correspondence checked independently.
+            old=trace("history-"+label+"-ref",src,collect_env(old_collection))
+            new=trace("history-"+label+"-formal",src,formal_env,audit=True)
+            compare("history-"+label,old,new)
+            independent_replay("history-"+label,new)
+        for rel,diagnostic in table["NEG"].items():
+            src=old_collection/"examples/negative"/rel
+            run("history-negative-"+rel,[racket,src],env=formal_env | {"PREPIE_VERIFY_SOURCE":"1"},
+                reject=diagnostic,source=src)
+    elif args.group=="math":
+        src=HERE/"fixtures/math-client.rkt"
+        audited=trace("math-client-audit",src,formal_env,audit=True)
+        independent_replay("math-client",audited)
+        # Existing nontrivial finite category fixture via formal collection,
+        # not a full import or new category implementation.
+        ctp=trace("ctp-client-formal",old_collection/"examples/ctp/client.rkt",formal_env,audit=True)
+        independent_replay("ctp-client",ctp)
+    elif args.group=="docs":
+        run("tutorial-formal",["python3",ROOT/"docs/tutorial-zh/run.py","--recheck"],env=formal_env,timeout=600)
+        # The pre-existing questions are tested under their own old/new
+        # research collections, not substituted for the formal tutorial.
+        run("questions-historical",["python3",ref/"docs/questions-zh/examples/check.py"],cwd=ref,timeout=300)
+    elif args.group=="heavy":
+        if not args.pre_racket_root or not args.wabt_bin:
+            raise SystemExit("BLOCKED: heavy group requires frozen PreRacket and WABT")
+        run("formal-budget-boundaries",[racket,HERE/"formal-boundaries.rkt",ref],timeout=400,
+            required=("53 declarations; verification 31542480 exact","103 declarations; verification 41558084 exact"))
+        run("pinned-tree",[ "python3",closeout/"verify-tree.py",PIN],cwd=ref)
+        for group in ("core","surface","evidence","performance","wasm","boundaries","docs"):
+            run("pinned-"+group,["python3",closeout/"independent-regressions.py",ref,group,
+                                 "--output",out/("pinned-"+group),
+                                 "--pre-racket-root",args.pre_racket_root.resolve(),"--wabt-bin",args.wabt_bin.resolve()],
+                cwd=ref,timeout=1200)
+if git(ROOT, "status", "--porcelain", "--untracked-files=no"):
+    raise SystemExit("candidate tracked tree modified by tests")
+if git(ref, "status", "--porcelain", "--untracked-files=no"):
+    raise SystemExit("reference tracked tree modified by tests")
+print(f"PASS migration {args.group}: {len(records)} command results; see receipt.json")

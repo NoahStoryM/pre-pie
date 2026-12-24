@@ -1,0 +1,124 @@
+name: Stage 1 migration
+on: [push, pull_request, workflow_dispatch]
+permissions:
+  contents: read
+
+jobs:
+  migration:
+    strategy:
+      fail-fast: false
+      matrix:
+        group: [core, evidence, surface, math, docs]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: candidate
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: 0b2051ecc0fd0459f1b114385de3bb2db1c1031e
+          path: reference
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: Bogdanp/setup-racket@v1.16
+        with:
+          architecture: x64
+          distribution: full
+          variant: CS
+          version: '9.3'
+      - name: Independent actual entrypoint
+        run: |
+          python3 candidate/tests/migration/run.py "${{ matrix.group }}" \
+            --reference reference --output "$RUNNER_TEMP/migration-${{ matrix.group }}"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: migration-${{ matrix.group }}
+          path: "${{ runner.temp }}/migration-${{ matrix.group }}"
+          if-no-files-found: warn
+
+  historical-replay:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    # Full pinned replay is an explicit required stage-review check, and
+    # also runs automatically for migration PRs and workflow dispatch.
+    if: github.event_name != 'push'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: candidate
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: 0b2051ecc0fd0459f1b114385de3bb2db1c1031e
+          path: reference
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/checkout@v4
+        with:
+          repository: NoahStoryM/pre-racket
+          ref: 865d51b009e3684ec08ca397a79ed661f85f5a07
+          path: frozen-pre-racket
+          persist-credentials: false
+      - uses: Bogdanp/setup-racket@v1.16
+        with:
+          architecture: x64
+          distribution: full
+          variant: CS
+          version: '9.3'
+      - name: Download exact historical WABT dependency
+        run: |
+          mkdir -p "$RUNNER_TEMP/wabt"
+          curl --fail --show-error --location \
+            https://github.com/WebAssembly/wabt/releases/download/1.0.36/wabt-1.0.36-ubuntu-20.04.tar.gz \
+            --output "$RUNNER_TEMP/wabt/wabt.tar.gz"
+          echo "4aa0929db06c2376cc76f6d9e920dbde2ea6f1fd55bbaed6cd65167e9e39ecd3  $RUNNER_TEMP/wabt/wabt.tar.gz" | sha256sum --check
+          tar -xzf "$RUNNER_TEMP/wabt/wabt.tar.gz" -C "$RUNNER_TEMP/wabt"
+      - name: Full immutable research replay and exact budgets
+        run: |
+          python3 candidate/tests/migration/run.py heavy --reference reference \
+            --output "$RUNNER_TEMP/migration-heavy" \
+            --pre-racket-root frozen-pre-racket \
+            --wabt-bin "$RUNNER_TEMP/wabt/wabt-1.0.36/bin"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: migration-heavy
+          path: "${{ runner.temp }}/migration-heavy"
+          if-no-files-found: warn
+
+  package-smoke:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: candidate
+          persist-credentials: false
+      - uses: Bogdanp/setup-racket@v1.16
+        with:
+          architecture: x64
+          distribution: full
+          variant: CS
+          version: '9.3'
+      - name: Install the actual isolated candidate package
+        run: |
+          set -euo pipefail
+          export PLTUSERHOME="$RUNNER_TEMP/prepie-package-home"
+          unset PLTCOLLECTS
+          mkdir -p "$PLTUSERHOME"
+          raco pkg install --scope user --deps fail --jobs 2 --link --name pre-pie "$GITHUB_WORKSPACE/candidate"
+          actual="$(racket -e "(require syntax/modresolve) (displayln (resolve-module-path 'pre-pie/lang/reader #f))")"
+          test "$(realpath "$actual")" = "$(realpath "$GITHUB_WORKSPACE/candidate/lang/reader.rkt")"
+          PREPIE_VERIFY_SOURCE=1 PREPIE_PRINT_EXPANSION=1 \
+            racket "$GITHUB_WORKSPACE/candidate/docs/tutorial-zh/examples/06-math-library.rkt" \
+            > "$RUNNER_TEMP/prepie-package-audit.log"
+          grep -Fxq 'PREPIE_INDEPENDENT_SOURCE_VERIFIED' "$RUNNER_TEMP/prepie-package-audit.log"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: migration-package-audit
+          path: ${{ runner.temp }}/prepie-package-audit.log
+          if-no-files-found: warn

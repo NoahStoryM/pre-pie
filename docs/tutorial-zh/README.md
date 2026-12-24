@@ -1,0 +1,248 @@
+# Pre-Pie 入门：用 Base 写数学程序
+
+面向熟悉 Racket / Typed Racket 的程序员。学习重点是**普通定义、类型依赖、证明和派生语法**，而不是实现细节。本教程使用阶段一正式 collection 的迁移候选，保留 [#61 的隔离 Base 原型](https://github.com/NoahStoryM/pre-pie/pull/61) 的数学语义与 [研究汇流基线](https://github.com/NoahStoryM/pre-pie/tree/0b2051ecc0fd0459f1b114385de3bb2db1c1031e/docs/tutorial-zh-base-candidate) 的已验收内容，并新增普通数学库。它承接 [#45 的冻结中文教程（旧版，完整历史）](https://github.com/NoahStoryM/pre-pie/tree/0ee1e3ae10d9acd60398ae2879a82ba3aee09486/docs/tutorial-zh)。**本分支只是待审阅的迁移候选，不是正式发布版。**
+
+## 0. 运行和阅读方式
+
+在迁移候选仓库根目录准备 Racket CS 9.3（full distribution）。如果希望在自己账户中安装这个候选 collection，可链接当前 checkout：
+
+```sh
+racket --version
+raco pkg install --link --name pre-pie .
+racket docs/tutorial-zh/examples/01-functions.rkt
+```
+
+仅想试运行而不修改账户的包配置，则在 Bash 中临时链接 collection；两种方式选一种即可：
+
+```sh
+collects=$(mktemp -d)
+ln -s "$PWD" "$collects/pre-pie"
+export PLTCOLLECTS="$collects:"
+racket docs/tutorial-zh/examples/01-functions.rkt
+unset PLTCOLLECTS
+rm "$collects/pre-pie"
+rmdir "$collects"
+```
+
+`PLTCOLLECTS` 末尾冒号保留默认 collection；不要混入另一个实验 `#lang pre-pie` collection 路径。不需安装 PreRacket。模块实例化成功即通过检查，通常不输出文字；仅 `raco make` 不能替代实际实例化。
+
+教程 runner 会自行使用临时 collection（无需安装，也不修改默认配置）：
+
+```sh
+python3 docs/tutorial-zh/run.py
+python3 docs/tutorial-zh/run.py --recheck
+```
+
+第二条通过同一候选的真实 Base 和 Checked Core 独立重检；默认运行也必须通过原始源检查。独立重检是明确的第二关，不是替代源检查。可用 `PREPIE_VERIFY_SOURCE=1 racket ...` 对单个程序启用。旧 `.pp` 入口仍可用 `racket main.rkt examples/four.pp` 观察类型与正规形，但它没有本教程的 Base 表层语法，两者不应混用。
+
+## 1. 函数，以及作为小类型的类型参数
+
+完整文件：[01-functions.rkt](examples/01-functions.rkt)。
+
+在 Typed Racket，我们常用 `All` 描述多态。Pre-Pie 的小类型可以直接作为数学参数：
+
+```racket
+#lang pre-pie
+(: id (Π ([A : U] [x : A]) A))
+(define (id A x) x)
+
+(define (id-inline [A : U] [x : A]) : A x)
+
+(: word-id (-> Word Word))
+(define word-id (id Word))
+```
+
+`A : U` 表示 A 是一个小类型，后一个参数 x 的类型依赖 A。`(id Word)` 部分应用后是 Word → Word 的函数。这里 `Word` 是抽象的小类型，而不是整数常量。没有现成的 Word 数值、算术或机器地址操作可用。
+
+两种函数标注风格相同：独立 `:` 与内联的 Typed Racket 风格都展开到带类型的 λ；实验另做了 scoped core 的精确相等对照。`ann` 是**表达式**类型标注，例如 `(ann (lambda (x) x) (-> Word Word))`，但当前原型顶层仍要求独立签名或内联函数标注；裸 `(define v (ann e T))` 暂时不作为第三种独立声明形式（见反例 16）。
+
+`(-> A B C)` 是非依赖函数类型，等于 A → (B → C)；`(f a b)` 依次应用。类型构造也可用普通函数表示，例如（完整文件内的片段）：
+
+```racket
+(define (Diagonal [A : U]) : U (Pair A A))
+(define (Twice [F : (-> U U)] [A : U]) : U (F (F A)))
+(: Four U)
+(define Four (Twice Diagonal Word))
+```
+
+**边界。** `Word : U`，但 `U` 本身是大类型，不是 U 的元素。大类型可以作为明确的签名，如 `(-> U U)`；不能把它塞进接受小类型 U 的参数。支持 Π/Pi、Σ/Sigma、λ/lambda、→/-> 等拼写。零元柯里化是空折叠：`(Π () R)`、`(Σ () R)` 等价展开为 R；`(lambda () e)` 与普通的 `(f)` 展开为 e 和 f，不凭空创建 Unit 参数、thunk 或证明。
+
+## 2. Pair、Null 和定长异构 List
+
+完整文件：[02-products.rkt](examples/02-products.rkt)。
+
+`(Pair A B)` 是非依赖二元积，`Pairof` 是别名。构造使用 `cons`（旧 `pack` 仍可用），用 `car` / `cdr` 投影：
+
+```racket
+(define (second [p : (Pair Word Word)]) : Word (cdr p))
+(define (first [x : Word]) : Word
+  (car (ann (cons x null) (Pair Word Null))))
+```
+
+为什么需要 `ann`？一般的 `cons` 没有预期 Σ 类型，不能从两个值随意猜出依赖族。`(car (cons x null))` 会拒绝；一旦知道整体类型，便能检查构造。非空 `list` 同理。它们是检查式构造语法，不是可裸取或部分应用的普通一等函数；已知依赖 telescope 的记录构造器则可以部分应用。
+
+这里的 List 是**定长、异构**积，由普通卫生宏派生：
+
+| 表达 | 展开 |
+| --- | --- |
+| `(List)` | `Null` |
+| `(List A)` | `(Pair A Null)` |
+| `(List A B)` | `(Pair A (Pair B Null))` |
+| `(list a b)` | `(cons a (cons b null))` |
+
+`Null` 与 `null` 已通过现有 Π、Σ、Id 派生；没有增加单位类型原语。`(List Word)` 不是 Word，它还有一个 Null 尾端。不是任意长度的递归运行期 List。
+
+```racket
+(define (swap [p : (List Word Word)]) : (List Word Word)
+  (match-define (list a b) p)
+  (list b a))
+```
+
+此模式不可失败：长度和 Null 尾端必须符合类型。`match` 也可用单个子句 `(match p [(list a b) (list b a)])`。当前只支持这里这种定长 List 或 Record 的标识符模式（可用 `_` 忽略字段），不支持一般的失败、多分支、字面量或嵌套模式匹配。
+
+## 3. 依赖 Record：将数据与证明一起包装
+
+完整文件：[03-records.rkt](examples/03-records.rkt)。
+
+依赖对不是普通 Pair 的别名：`(Σ ([A : U]) A)` 的第二个字段必须具有第一个字段所给出的类型。`(car p)` 是类型，`(cdr p)` 是该类型的值。多个依赖字段可以自然排成以 Null 结尾的 telescope。
+
+下面是一份**完整可直接运行**的小记录程序（与文件中的相关定义一致）：
+
+```racket
+#lang pre-pie
+(record marked
+  ([A : U] [x : A] [proof : (= A x x)])
+  #:type-name Marked)
+
+(define (certificate [p : Marked])
+  : (= (marked-A p) (marked-x p) (marked-x p))
+  (match p [(marked A x proof) proof]))
+
+(define (example [w : Word]) : (= Word w w)
+  (certificate (marked Word w (refl Word w))))
+```
+
+- `marked` 是构造器，`Marked` 是结构性类型名；`#:type-name` 必须明确写出且与构造器不同，不靠大小写猜测。实际类型是 `(Σ ([A : U] [x : A] [proof : (= A x x)]) Null)`。
+- `marked-A`、`marked-x`、`marked-proof` 是普通透明的 checked 函数，后两个结果类型依赖前面的投影。`(marked Word)` 可部分应用；它们也能作为普通参数。
+- 字段共享一个依赖环境。模式将已有证据取出，不需要 programmer 手写层层 split。空记录就是 Null，单字段记录仍有 Null 尾端。两个记录若同顺序的字段类型在对应绑定下定义相等，则其结构类型可转换；标签不赋予名义身份。
+- Marked 含有 A : U，是大类型，不可写为 `(: Marked U)`。这里类型名是局部结构 schema；名义 `struct` 仍待研究。
+
+**何时需要更多标注？** 直接注解且可见签名足够时，省略 motive 就像上面的 certificate。当前自动推断范围有限；例如 `(: read-carrier (Π ([p : Marked]) U))` 与 `(define (read-carrier q) ...)` 的参数名字不同，写 `(match q : U [(marked A x proof) A])` 即可。任意表达式的依赖消去可以显式写 `#:motive`（whole 在目标中绑定）：
+
+```racket
+(define (from-expression [w : Word]) : (= Word w w)
+  (match (mark-word w (refl Word w))
+    #:motive (q (= (marked-A q) (marked-x q) (marked-x q)))
+    [(marked A x proof) proof]))
+```
+
+这里 `mark-word` 是文件中已定义的部分应用。List 模式若看不见 `List ...` 形状，可给 scrutinee 写 `ann`。多个局部 match-define 的后续层可能还需普通 `: Result` 和可见 List 类型。当前不承诺通用 motive 推断。
+
+## 4. 相等证明：refl 不会替你猜定理
+
+完整文件：[04-equality.rkt](examples/04-equality.rkt)。
+
+`(= A a b)` 是旧 `(Id A a b)` 的新首选书写，表示 A 中 a 与 b 相等的**类型**，不是布尔判断。
+
+- 定义相等：检查器通过正规化判断两个项能否变成同一个项，如 `(id Word x)` 与 x。
+- 命题相等：有一个值具有 `(= A a b)` 类型，代表数学证据。这并不自动令 a、b 定义相等。
+
+公开的 `refl` 是普通透明函数，类型 `(Π ([A : U] [x : A]) (= A x x))`。端点若定义相等，`(refl A x)` 可以证明它们的命题相等。两个任意 Word 值却不因此相等。
+
+已有证明可通过 J 使用，例如相等的对称性：
+
+```racket
+(define (sym [A : U] [a : A] [b : A] [p : (= A a b)])
+  : (= A b a)
+  (J p (y q (= A y a)) (refl A a)))
+```
+
+直觉：对 p 做依赖消去，只需检查 y=a、q=refl 的情形。J 遇到真正的 refl 可以计算；对抽象、不透明证明，不能假定它就是 refl。文件中还给出 trans、transport、Null 的可缩性证明及大 Id 的消去。**Null 的可缩性是命题证明，不是新增判断等式**：未知的 Null 值不是判断上等于 null。也不自动认为重新构造一个中立 Pair/Record 与原项定义相等，没有一般的 η、等式反射或函数外延性。大载体 Id 如 `(= U Word Word)` 可以形成，但 public refl 只接受小类型，`(refl U Word)` 仍不可用。
+
+## 5. 模块与抽象屏障
+
+完整文件：[provider](examples/05-provider.rkt)、[facade](examples/05-facade.rkt)、[client](examples/05-client.rkt)。
+
+Racket 的 `require/provide` 管理原生绑定；`imports` 指明允许进入数学语言的已检查来源。例如 provider 的生成构造器/投影都是普通函数，可导出和重命名；当前**不能直接导出 Record schema 本身**，客户端可用结构等价的本地 schema 或显式 Σ 类型。重命名保留已检查的来源身份，不按拼写猜类型。
+
+透明 `define` 可以在正规化时展开；`define-opaque` 先检查正文，再在外部隐藏其正文。provider 的例子：
+
+```racket
+(: token Marked)
+(define-opaque token
+  (marked (-> Word Word) (lambda (w) w)
+          (refl (-> Word Word) (lambda (w) w))))
+(match-define (marked token-A token-x token-proof) token)
+```
+
+顶层 match-define 先检查隐藏的整个值，再定义透明投影绑定。即使正文是 Word→Word，客户端仍只能使用抽象的 token-A、token-x 和已检查的 token-proof，不能擅自揭开 token。文件另有真实 Racket 卫生宏 `retain`，证明它不会捕获调用者变量。宏产生的数学项仍要通过同一可信检查。当前实验不是通用模块签名、名义 Struct、生成式抽象类型或宿主代码沙箱。
+
+## 6. 直接导入普通数学库
+
+完整文件：[06-math-library.rkt](examples/06-math-library.rkt)。在前面自己推导相等运算的基础上，可以使用候选库中的透明普通函数，而不必重复写 J：
+
+```racket
+#lang pre-pie
+(require pre-pie/math)
+(imports sym pair-swap pair-swap-involutive)
+
+(define (back [a : Word] [b : Word] [p : (= Word a b)])
+  : (= Word b a)
+  (sym Word a b p))
+
+(define (swap-twice [p : (Pair Word (-> Word Word))])
+  : (= (Pair Word (-> Word Word))
+       (pair-swap (-> Word Word) Word
+                  (pair-swap Word (-> Word Word) p)) p)
+  (pair-swap-involutive Word (-> Word Word) p))
+```
+
+`require` 由 Racket 引入绑定，`imports` 允许这些已检查的数学来源进入当前模块；按需导入，不自动把所有库名放进用户的数学命名空间。还可以细分：
+
+- `pre-pie/math/identity`：transport、sym、trans、cong、dependent-cong。
+- `pre-pie/math/unit`：unit-elim、unit-contract（同义透明别名 null-contract）。Null/null 仍由 Base 提供同一个来源；unit-elim 接受小类型值的 motive。
+- `pre-pie/math/products`：pair-swap、pair-assoc-left/right、pair-unit-left/right-intro/elim，及逐点的往返律。assoc 的方向以结果括号为准。
+
+普通库函数接受小类型参数 A : U，所以不能用 `(sym U Word Word p)` 模拟大载体的通用相等运算；需要大载体的消去仍可直接写 J。这些是一般小类型的定理，不止有限样例，但这里没有引入函数外延性或判断 η。逐点证明两个操作互逆也并不意味着 `(Pair Word Null)` 与 Word 定义相等。若需大类型 List/Record，可继续用结构表层语法与显式消去；普通库中的小类型函数不能替代一般大类型的语法构造。
+
+## 7. 读一个真实的数学库验收例：ctp
+
+运行 [单对象范畴实例](examples/ctp/endomorphisms.rkt) 和 [重命名客户端](examples/ctp/client.rkt)（runner 已包含两者）。
+
+不用先懂完整范畴论，可以沿这条路径：
+
+1. E = Pair Word Word，`EArr` = E→E；flip 交换两个词，dup 复制首分量，复合顺序确实不同。
+2. `PointEq` 用 Π 量化每个输入，再给出逐点 Id 证明；没有假设函数外延性。
+3. `EndCategory` 是五字段依赖 Record：恒等箭头、复合、两个单位律和结合律。后面三条律依赖前两字段。构造器 `end-category` 只是普通函数，`associative-from` 用 match 取出依赖的结合律证据。
+4. `homE` 用前后复合实现 Hom 的反变/协变作用；`naturality` 与 `alpha-on-dup` 验证一个非恒等自然变换及其对角线计算。客户端通过重命名导入继续使用证明。
+
+这两个验收模块从 #61 基线原样迁移，不扩大数学库。它们是**具体单对象模型**的真实 checked 示例，ctp 仍是数学表达验收集，不是 Pre-Pie 为范畴论特制的 Kernel 或已经完整移植的库。
+
+## 8. 遇到错误时
+
+完整文件均在 [examples/negative/](examples/negative/)，分别运行时应该失败：
+
+| 例子 | 边界 |
+| --- | --- |
+| 01、04、11 | 大/小类型分层；U 非 U 居民；公开 refl 不接受 U |
+| 02、03、05、06、07 | 不能凭 refl 证明任意等式、使用私有证明入口、揭开 opaque 或假设 η |
+| 08、09、10 | 零元 λ 不是 thunk，cons 必须有预期类型，List 模式不能忽略错误尾端 |
+| 12、13 | type-name 必须明确，依赖字段证据必须符合类型 |
+| 14、15、16、17 | 当前表层限制：一般 motive 推断、schema 导出、裸 ann 顶层定义、名义 Struct |
+| 18、19、20 | Null 收缩不是判断 η；普通小类型库不接受大载体；积的同构不是类型定义相等 |
+
+检查器报错位置仍关联源码；内部规范名可能出现在诊断。**预算耗尽表示没有得到判断，不是数学反例。** 教程 runner 不把预算耗尽当作预期类型拒绝。
+
+### 从旧教程迁移（#45 保持历史不变）
+
+| 冻结旧教程 | 本候选教程 |
+| --- | --- |
+| `pack` | 首选 `cons`（旧别名仍可用） |
+| `Id` | 首选 `=`（同数学形成规则） |
+| `(record Typed ...)` 与 `(Record Typed)` | `(record typed ... #:type-name Typed)` 与类型位置 Typed |
+| `make-record/get/split-record` | 普通构造器/访问器，首选 match 或 match-define |
+| 最后一字段直接终止 | 每字段为 Σ head，固定 Null 尾端；这是表示差异，不是判断相等 |
+| 旧表层拒绝空 Sigma/空 record | 本候选空 Σ 折叠；空记录对应 Null |
+| 独立签名为主 | 亦可内联 Typed Racket 风格函数标注 |
+
+旧 #45 所用 collection、语法及验收记录依旧可独立取用；本教程没有覆盖或删除它。术语上，当前 Base 是正式 collection 的迁移候选，尚未发布；通用演绎、Refine/Coarsen、完整宇宙层级、线性资源、Storage 与运行后端都**未因此加入**。更深入可读 [历史原型说明](https://github.com/NoahStoryM/pre-pie/blob/0b2051ecc0fd0459f1b114385de3bb2db1c1031e/research/experiments/base-surface-next/README.md) 和 [冻结核心规范](../../spec/core.md)。
