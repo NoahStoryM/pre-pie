@@ -6,7 +6,8 @@
          require provide rename-in rename-out prefix-in only-in all-from-out submod file
          define-syntax-rule refl
          (rename-out [null-type Null] [null-value null]
-                     [pie-List List] [pie-list list] [pie-Pairof Pairof]))
+                     [pie-List List] [pie-List* List*] [pie-list list] [pie-list* list*]
+                     [pie-cons cons] [pie-Pairof Pairof]))
 
 ;; A binding is a checked graph node and its private canonical stock name.
 ;; Only native binding origins registered by imports can enter the resolver.
@@ -83,19 +84,42 @@
 (define null-type (car null-terms))
 (define null-value (cadr null-terms))
 ;; Native hygienic macros: no new kernel syntax for variable arity.
-(define-syntax pie-List
-  (syntax-rules ()
-    [(_) null-type]
-    [(_ A As ...) (Pair A (pie-List As ...))]))
-(define-syntax pie-list
-  (syntax-rules ()
-    [(_) null-value]
-    [(_ x xs ...) (cons x (pie-list xs ...))]))
+;; Checked ordinary small-family constructor; its body uses existing pack.
+(define cons-key (gensym 'cons))
+(define pie-cons
+  (car (initialize '() '() (list cons-key)
+                   (list (datum->syntax #f
+                           `(: ,cons-key (Pi ([A : U] [a : A] [F : (-> A U)] [b : (F a)])
+                                           (Sigma ([x : A]) (F x)))))
+                         (datum->syntax #f `(define ,cons-key (lambda (A a F b) (pack a b))))))))
+(define-syntax (pie-List* stx)
+  (syntax-case stx ()
+    [(_) (raise-syntax-error 'List* "expected at least the tail type" stx)]
+    [(_ A) #'A]
+    [(_ A B Bs ...) (syntax/loc stx (Pair A (pie-List* B Bs ...)))]
+    [_ (raise-syntax-error 'List* "expected proper type sequence" stx)]))
+;; Mark only the internally injected Null occurrence, never a textual
+;; user occurrence. `like` preserves this property through resolution.
+(define-for-syntax fixed-null-origin (gensym 'fixed-null-origin))
+(define-syntax (pie-List stx)
+  (syntax-case stx ()
+    [(_ A ...) (with-syntax ([terminal (syntax-property #'null-type fixed-null-origin #t)])
+                (syntax/loc stx (pie-List* A ... terminal)))]))
+;; These are native bindings for syntax recognized by the mathematical
+;; telescope compiler. The stubs reject usage outside that context.
+(define-syntax (pie-list stx)
+  (raise-syntax-error 'list "expected mathematical construction" stx))
+(define-syntax (pie-list* stx)
+  (raise-syntax-error 'list* "expected mathematical construction" stx))
 (define-syntax-rule (pie-Pairof A B) (Pair A B))
 
 (begin-for-syntax
+  (define (list-mode op)
+    (cond [(free-identifier=? op #'pie-list) 'fixed]
+          [(free-identifier=? op #'pie-list*) 'explicit]
+          [else #f]))
   (define atoms '(U Word))
-  (define specials '(Pi Π Sigma Σ lambda λ J split Pair pack cons car cdr Id = -> → ann))
+  (define specials '(Pi Π Sigma Σ lambda λ J split Pair pack car cdr Id = -> → ann))
   (define (like s d) (datum->syntax s d s s))
   (define (fresh s) (like s (gensym (syntax-e s))))
   (define (local-ref x env)
@@ -109,6 +133,14 @@
       (raise-syntax-error 'pre-pie "invalid or duplicate mathematical binders" at))
     (define fresh-ids (map fresh ids))
     (values fresh-ids (append (map cons ids fresh-ids) env)))
+  ;; Every `_` occupies a real slot but offers no source name to resolve.
+  ;; Other binders retain the existing duplicate policy.
+  (define (abstract-bind ids env at)
+    (define actual (map (lambda (x) (if (wildcard? x) (fresh x) x)) ids))
+    (define-values (fresh-ids _) (bind actual env at))
+    (define mappings
+      (for/list ([x ids] [id fresh-ids] #:unless (wildcard? x)) (cons x id)))
+    (values fresh-ids (append mappings env)))
   (define (groups s at)
     (define fs (syntax->list s))
     (unless fs (raise-syntax-error 'pre-pie "expected a proper telescope" at s))
@@ -138,12 +170,13 @@
   (define (schema-by-ctor id records)
     (for/or ([p records]) (and (free-identifier=? id (schema-ctor (cdr p))) (cdr p))))
   (define (namespace-ref x globals records)
-    (or (memq (syntax-e x) '(Null null refl List list Pairof))
+    (or (memq (syntax-e x) '(Null null refl cons List List* list list* Pairof _))
         (global-ref x globals) (global-ref x records)))
   (define (replace-identities stx mapping)
     (cond [(identifier? stx)
-           (or (for/or ([p mapping])
-                 (and (eq? (syntax-e stx) (syntax-e (car p))) (cdr p))) stx)]
+           (or (and (not (syntax-property stx fixed-null-origin))
+                    (for/or ([p mapping])
+                      (and (eq? (syntax-e stx) (syntax-e (car p))) (cdr p)))) stx)]
           [(syntax->list stx)
            => (lambda (ts) (like stx (map (lambda (t) (replace-identities t mapping)) ts)))]
           [else stx]))
@@ -254,7 +287,12 @@
     (match (syntax->list body)
       [(list op args inner)
        #:when (and (identifier? op) (memq (syntax-e op) '(lambda λ)))
-       (define xs (syntax->list args))
+       ;; This adapter only handles well-shaped untyped binder groups.
+       ;; Leave malformed groups (e.g. typed fields missing : Result) to
+       ;; compile-term/bind, before any identifier operations below.
+       (define xs
+         (let ([ids (syntax->list args)])
+           (and ids (andmap identifier? ids) ids)))
        (define info
          (and xs
               (match (syntax->list expected)
@@ -391,8 +429,65 @@
               [else (raise-syntax-error 'pre-pie "unknown record/List constructor pattern" s ctor)])]
            [_ (raise-syntax-error 'pre-pie "expected record or List pattern" s pat)])]
         [_ (raise-syntax-error 'pre-pie "expected exactly one irrefutable pattern clause" s clause)]))
+    ;; #63/#69: the native expansion of a prefix value determines binding
+    ;; identity. All values remain in the call-site scope. Only subsequent
+    ;; types use previously generated fresh Sigma identities.
+    (define (outer-expand t left)
+      (when (zero? left) (raise-syntax-error 'pre-pie "surface expansion budget exhausted" t))
+      (match (syntax->list t)
+        [(cons (? identifier? op) _)
+         ;; Same reserved-name rule as compile-term; native prefix expansion
+         ;; must not make `_` a way around the anonymous-reference boundary.
+         (when (wildcard? op)
+           (raise-syntax-error 'pre-pie "anonymous binding `_` cannot be referenced" op))
+         (when (eq? (syntax-e op) '#%refl)
+           (raise-syntax-error 'pre-pie "private proof introduction" op))
+         (define tr
+           (and (not (local-ref op locals)) (not (global-ref op globals))
+                (not (memq (syntax-e op) (append atoms specials '(Record make-record make-record/named get split-record with-record match))))
+                (not (list-mode op))
+                (syntax-local-value op (lambda () #f))))
+         (if (procedure? tr)
+             (outer-expand (syntax-local-apply-transformer tr op 'expression #f t) (sub1 left)) t)]
+        [_ t]))
+    (define (compile-list args mode)
+      (unless (and (even? (length args))
+                   (or (eq? mode 'fixed) (positive? (length args))))
+        (raise-syntax-error 'pre-pie
+          (if (eq? mode 'fixed) "list expects interleaved type/value pairs"
+              "list* expects interleaved type/value pairs with an explicit tail") s))
+      (define fixed? (eq? mode 'fixed))
+      (define entries (if fixed? (append args (list #'null-type #'null-value)) args))
+      (define types '())
+      (define values '())
+      (define binders '())
+      (define mapping '())
+      (for ([i (in-range 0 (length entries) 2)])
+        (define t (list-ref entries i))
+        (define raw (list-ref entries (add1 i)))
+        (define prefix? (< (+ i 2) (length entries)))
+        (define e (if prefix? (outer-expand raw (sub1 fuel)) raw))
+        (define origin (and prefix? (identifier? e)
+                            (not (syntax-property e fixed-null-origin))
+                            (or (local-ref e locals) (global-ref e globals))))
+        (set! types (append types (list (if (and fixed? (not prefix?))
+                            (go t) ; protected synthetic Null, never map it
+                            (replace-identities (go t) mapping)))))
+        (set! values (append values (list (go e))))
+        (when prefix?
+          (define binder (fresh (if origin e (like e 'anonymous))))
+          (set! binders (append binders (list binder)))
+          ;; Repeated source identities are sequential shadows; front wins.
+          (when origin (set! mapping (cons (cons origin binder) mapping)))))
+      (define (sigma id t body) (like s (list 'Sigma (list (list id ': t)) body)))
+      (define (construct x y) (like s (list 'pack x y)))
+      (define ty (foldr sigma (last types) binders (drop-right types 1)))
+      (define val (foldr construct (last values) (drop-right values 1)))
+      (like s (list 'ann val ty)))
     (cond
       [(identifier? s)
+       (when (wildcard? s)
+         (raise-syntax-error 'pre-pie "anonymous binding `_` cannot be referenced" s))
        (when (eq? (syntax-e s) '#%refl)
          (raise-syntax-error 'pre-pie "private proof introduction" s))
        (or (and (memq (syntax-e s) atoms) s)
@@ -404,6 +499,8 @@
        (match (syntax->list s)
          [(cons op rest)
           (define head (syntax-e op))
+          (when (wildcard? op)
+            (raise-syntax-error 'pre-pie "anonymous binding `_` cannot be referenced" op))
           (when (eq? head '#%refl)
             (raise-syntax-error 'pre-pie "private proof introduction" s))
           ;; Invoke native syntax transformers with Racket's introduction scope.
@@ -413,24 +510,29 @@
                  (not (memq head (append atoms specials '(Record make-record make-record/named get split-record with-record match))))
                  (syntax-local-value op (lambda () #f))))
           (cond
+            [(and (identifier? op) (not (local-ref op locals)) (not (global-ref op globals))
+                  (list-mode op))
+             (compile-list rest (list-mode op))]
             [(procedure? transformer)
              (go (syntax-local-apply-transformer transformer op 'expression #f s))]
             [else
              (match (cons head rest)
                [(list (or 'Pi 'Π 'Sigma 'Σ) g body)
                 (define fields (groups g s))
-                (define-values (ids env) (bind (map car fields) locals s))
+                (define-values (ids env) (abstract-bind (map car fields) locals s))
                 (define nested
                   (for/list ([field fields] [id ids] [i (in-naturals)])
                     (like (car field) (list id ': (go (cadr field)
-                                                   (append (take (map cons (map car fields) ids) i) locals))))))
+                                                   (append (filter (lambda (entry) (not (wildcard? (car entry))))
+                                                                   (take (map cons (map car fields) ids) i))
+                                                           locals))))))
                 (if (null? fields) (go body env)
                     (like s (list op nested (go body env))))]
                [(list (or 'lambda 'λ) _ colon _ _ ...)
                 #:when (eq? (syntax-e colon) ':)
                 (go (typed-lambda-ascription s))]
                [(list (or 'lambda 'λ) params body)
-                (define-values (ids env) (bind (or (syntax->list params)
+                (define-values (ids env) (abstract-bind (or (syntax->list params)
                                                     (raise-syntax-error 'pre-pie "expected parameters" s))
                                                 locals s))
                 (if (null? ids) (go body env)
@@ -521,7 +623,7 @@
                 ;; Only the same bounded visible-result adapter already
                 ;; used for declared bodies; never guess a general motive.
                 (like s (list 'ann (go (add-result-annotation e t)) (go t)))]
-               [(list* (? (lambda (n) (memq n '(Pair pack cons car cdr Id -> → ann)))) args)
+               [(list* (? (lambda (n) (memq n '(Pair pack car cdr Id -> → ann)))) args)
                 (like s (cons op (map go args)))]
                [(list* (? (lambda (n) (memq n specials))) _)
                 (raise-syntax-error 'pre-pie "malformed mathematical form" s)]
@@ -538,7 +640,7 @@
          (foldr (lambda (id imports)
                  (if (ormap (lambda (x) (free-identifier=? x id)) imports)
                      imports (cons id imports)))
-                given (list #'refl #'null-type #'null-value)))
+                given (list #'refl #'null-type #'null-value #'pie-cons)))
        (define-values (import-keys _) (bind imports '() stx))
        (define globals (map cons imports import-keys))
        (define records '())
@@ -675,9 +777,23 @@
                 (set! keys (cons key keys))
                 (loop (cddr fs)))]
              [_ (raise-syntax-error 'pre-pie "expected record or annotated definition" f)])))
-       (with-syntax ([(checked-import ...) imports]
+       ;; Avoid adding an unused new library dependency to old exact
+       ;; declaration closures. An explicit import always remains present.
+       (define (mentioned? key)
+         (define (walk t)
+           (cond [(identifier? t) (eq? (syntax-e t) (syntax-e key))]
+                 [(syntax->list t) => (lambda (xs) (ormap walk xs))]
+                 [else #f]))
+         (ormap walk out))
+       (define chosen
+         (for/list ([id imports] [key import-keys]
+                    #:when (or (not (free-identifier=? id #'pie-cons))
+                               (ormap (lambda (x) (free-identifier=? x id)) given)
+                               (mentioned? key)))
+           (cons id key)))
+       (with-syntax ([(checked-import ...) (map car chosen)]
                      [(key ...) (reverse keys)]
-                     [(import-key ...) import-keys]
+                     [(import-key ...) (map cdr chosen)]
                      [(normal ...) (reverse out)])
          #'(initialize (list checked-import ...) '(import-key ...) '(key ...)
                       (list (quote-syntax normal) ...))))]))

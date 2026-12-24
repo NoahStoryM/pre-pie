@@ -17,7 +17,7 @@
 ; Null is contractible: evidence, not judgmental equality of any u and null.
 (define (null-contract [u : Null]) : (= Null null u)
   (split u (v (= Null null v))
-    ((f p) (J p (g q (= Null null (cons g q))) (refl Null null)))))
+    ((f p) (J p (g q (= Null null (pack g q))) (refl Null null)))))
 
 ; The large Id type is formable, but public refl does not accept U.
 (define (universe-transport [X : U] [p : (= U Word X)] [x : Word])

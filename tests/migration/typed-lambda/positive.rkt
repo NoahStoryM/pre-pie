@@ -24,7 +24,7 @@
 (define self-proof
   (lambda ([A : U] [x : A]) : (= A x x) (refl A x)))
 (define (pairing [T : U] [x : T]) : (Σ ([A : U]) A)
-  ((λ ([A : U] [a : A]) : (Σ ([B : U]) B) (cons A a)) T x))
+  ((λ ([A : U] [a : A]) : (Σ ([B : U]) B) (pack A a)) T x))
 
 ; The zero-binder lambda is still an explicitly checked value, not thunk.
 (define empty-value (λ () : Null null))
@@ -38,7 +38,7 @@
 (define (swap [x : (List Word Word)]) : (List Word Word)
   ((lambda ([x : (List Word Word)]) : (List Word Word)
      (match-define (list a b) x)
-     (list b a))
+     (list Word b Word a))
    x))
 
 ; When an independent signature exists, the RHS annotation remains checked.

@@ -1,7 +1,7 @@
 # Pre-Pie 用户侧语言参考
 
 本文记录 [第一阶段正式迁移 #64](https://github.com/NoahStoryM/pre-pie/pull/64)
-之后的受检用户语言及 #65 带类型 λ 候选（基线 `2529ea51`）。不是发布说明，也不将 research
+之后的受检用户语言及 #65 带类型 λ、#63/#69 依赖构造候选（基线 `2529ea51`，尚未合并）。不是发布说明，也不将 research
 目录中的候选方案视为已公开功能。请先读
 [渐进中文教程](tutorial-zh/README.md)，再用本文查阅语法、类型与边界。
 
@@ -56,7 +56,7 @@ python3 docs/tutorial-zh/run.py --recheck
 
 默认项按声明顺序可见，不能前向引用或递归引用。绑定具有词法作用域；
 内层变量可以遮蔽普通外围名称及 Null/null/refl/List 等标准绑定；卫生宏仍引用定义处的绑定。固定核心关键字不能作为数学绑定重用，标准绑定的名称在顶层命名空间保留。
-同一 binder list 不允许重复名称。无显式标注的匿名 λ 不凭自身综合类型，常用
+同一 λ、Π 或 Σ 绑定组禁止普通同名绑定；`_` 可重复，每次独立占一个位置但没有可引用的名字。在数学表达式中写 `_`（含后续参数类型、结果类型或正文）一律定位到引用处拒绝。List 构造的重复前缀规则独立，见下文。无显式标注的匿名 λ 不凭自身综合类型，常用
 ann 补足应用的函数头类型。没有一般类型推断或隐式参数搜索。内联变量标注、直接可见的 RHS 显式 ann 或带类型 λ 可建立顶层定义，原类型与正文均通过原始源检查。已有独立签名时保留 RHS 标注并检查两个断言；不要同时重复独立签名与内联具名/变量签名。宏展开后才出现的显式标注不能自动建立顶层定义，可先写独立签名。嵌套函数头目前只支持显式带类型的组（语法递归，不是递归函数定义）；内层头的参数组先进入作用域，外层组的参数类型可引用之前组及本组前序字段。不同组可以词法遮蔽同名绑定，同组仍禁止重复；空组折叠，不展平成一组以改变遮蔽。
 
 ```racket
@@ -102,23 +102,33 @@ U 的项；`(Π ([A : U]) A)` 和 `(→ U U)` 是合法大类型，能作为
 |---|---|
 | `(Σ ([x : A] ...) B)` / `Sigma` | 依赖对类型，后续类型可以使用先前绑定 |
 | `(Pair A B)` / `(Pairof A B)` | 非依赖 Σ 的派生语法 |
-| `(cons a b)` / `(pack a b)` | 在预期 Σ 类型下检查构造 |
+| `(pack a b)` | 在预期 Σ 类型下检查构造（大小类型均可） |
+| `(cons A a F b)` | 小类型族的普通透明一等构造函数，支持部分应用 |
 | `(car p)`、`(cdr p)` | 类型导向地派生 split，允许依赖结果 |
 | `(split p (z C) ((x y) k))` | 依赖消去；z 只绑定在目标 C，x、y 只绑定在分支 k |
 | `Null`、`null` | 可缩类型及其中心，由已有 Π、Σ、Id 派生 |
-| `(List T ...)`、`(list e ...)` | 定长异构积及其构造，卫生宏展开至 Pair/cons 与 Null/null |
+| `(List* T ... R)` / `(List T ...)` | 非依赖积链；显式 R / 固定 Null 尾端 |
+| `(list* A a ... R r)` / `(list A a ...)` | 依赖构造；交错类型值，显式尾 / 固定 Null/null |
 
 `(Pair A B)` 是 `(Σ ([fresh : A]) B)`，其中 fresh 不捕获 B。
 `(List)` 是 Null，`(List A)` 是 `(Pair A Null)`，不是 A；
 `(List A B)` 是 `(Pair A (Pair B Null))`。
-`(list a b)` 展开为 `(cons a (cons b null))`，零元 `(list)` 是 null。
-它们不是任意长度的递归 List，也没有 Listof。
+`(List* A B)` 是 `(Pair A B)`，单一类型 `(List* A)` 是 A；零参数 List* 拒绝。
+`list` 和 `list*` 是表层构造宏，不是一等函数。`(list Word a Word b)`
+生成 Σ/pack/ann 证据，零元 `(list)` 是带 Null 类型的 null。`(list* R r)`
+是 `(ann r R)`；至少需要一个类型值组。它们不是递归 List，没有 Listof。
 
-一般的 cons/pack 和非空 list 是**检查式构造语法**，不是可裸取、
-部分应用的通用一等函数。两个项不足以推断任意依赖 Σ；故在普通函数
-体的预期类型中可直接写 cons，但在 car 的参数处常需
-`(car (ann (cons x y) (Pair Word Word)))`。Pair、List、= 等形成
-别名支持合法大类型，不是只量化小类型的普通函数。
+`(cons A a F b)` 的类型为 `(Π ([A : U] [a : A] [F : (→ A U)] [b : (F a)]) (Σ ([x : A]) (F x)))`，
+普通函数定义体就是 `(pack a b)`。不推测任意类型族。大 Σ、U 值的包装由明确期待类型的 pack 或 list* 完成。
+旧 `(cons a b)` 不再表示构造，二参数调用是普通部分应用。
+
+`list*` 中只有尾部之前的组产生 Σ 字段，字段类型引用之前组的绑定，
+每个值仍在原始调用作用域检查。对前缀值，先卫生展开原生宏：若结果恰是可解析的
+已有变量，就在后续类型中按绑定身份抽象其出现；一般表达式生成不可引用的新鲜绑定。
+重复前缀遵循顺序遮蔽（该组自身类型仍引用之前最近的绑定）。
+固定 Null 尾由语言生成且永不参与依赖抽象，包括嵌套 `(List)` 形成的尾，不论出现在后续类型还是前缀锚位置。
+显式写入的 Null 则是普通可抽象绑定。此转换是有明确语法边界的宏规则，
+不把任意代换、函数应用结果或定义相等的表达式当作同一绑定。
 
 Null 是已有构造的全路径空间：
 `(Σ ([f : (→ Word Word)]) (= (→ Word Word) (λ (w) w) f))`。
@@ -132,22 +142,20 @@ null 为恒等函数和 refl 证据组成的依赖对。任意 Null 项 u 可由
   (split p (z (car z)) ((A x) x)))
 
 (define (first [a : Word] [b : Word]) : Word
-  (car (ann (cons a b) (Pair Word Word))))
+  (car (ann (pack a b) (Pair Word Word))))
 
 (define (make-pair [A : U] [B : U] [a : A] [b : B]) : (Pair A B)
-  (cons a b))
+  (cons A a (λ ([_ : A]) : U B) b))
 
 (define (swap [p : (List Word (-> Word Word))])
   : (List (-> Word Word) Word)
   (match-define (list a f) p)
-  (list f a))
+  (list (-> Word Word) f Word a))
 ```
 
-显式小类型 make-pair 是可派生的一等函数（这里展示实际可定义的普通函数，
-不是已有通用库绑定）。相似的依赖构造接受 A : U 及 B : A → U。
-这些小类型族不能代替所有合法大 Σ 的检查式构造。#63 的静态 typeof、
-自动标注提取以及通用一等 cons 未实现；仅从 ann 的语法抽取 T，甚至
-可能忽略坏正文，不等于得到检查器认证的类型综合结果。
+`make-pair` 是小类型族为常数的普通函数。`list*` 也能表达大依赖对，例如
+`(list* U A A a)` 对应 `(Σ ([T : U]) T)`；其最后一组的类型 A 依赖前一组绑定。
+通用 typeof、任意表达式的类型自动抽取仍未实现。
 
 ## 4. 相等与证明
 
@@ -308,7 +316,7 @@ Global、de Bruijn Var、作用域证据与签名句柄是实现表示，不是�
 可调用的原语；ann 是源检查标注，擦除后不改变数学项；
 define、define-opaque 是声明规则，不是额外运行期计算原语。
 箭头、自动柯里化、Pair/Pairof、cons、car/cdr、公开 refl、Null/null、
-List/list、Record、match、具名/匿名显式 λ、嵌套显式函数头、内联变量/ann 定义及普通数学库均建立在这些规则上，
+List*/List、list*/list、Record、match、具名/匿名显式 λ、嵌套显式函数头、内联变量/ann 定义及普通数学库均建立在这些规则上，
 不增加可信数学假设。独立 Checked Core 也不扩大数学核心。
 
 查看数学规范 [core](../spec/core.md)、[Σ](../spec/sigma.md)、
@@ -321,8 +329,8 @@ List/list、Record、match、具名/匿名显式 λ、嵌套显式函数头、�
 |---|---|
 | 已实现 | 一宇宙带外部大小判断的 Π、Σ、Id；透明与不透明非递归定义；上述派生语法、数学库；真实源检查、可选独立重检 |
 | 有限支持 | 源语法的局部标注/综合；卫生宏及原生模块绑定；有限依赖记录和不可失败匹配；局部 schema；固定预算正规化 |
-| 有明确反例 | U : U；裸 cons 综合；用 refl 证明任意相等；揭开 opaque；把 Null 或积的同构当作判断 η；未给 #:type-name；错误 List 尾端 |
-| 未实现/研究 | 普遍 typeof、一等通用 cons、无显式标注的顶层定义、一般 motive 推断、名义 Struct、通用模块签名、宇宙层级、命题截断、Refine/Coarsen、一般隐式转换、任意长度归纳 List、一般递归、线性资源与 PreRacket/Storage、运行期后端 |
+| 有明确反例 | U : U；裸 pack 综合；用 refl 证明任意相等；揭开 opaque；把 Null 或积的同构当作判断 η；未给 #:type-name；错误 List 尾端 |
+| 未实现/研究 | 普遍 typeof、无显式标注的顶层定义、一般 motive 推断、名义 Struct、通用模块签名、宇宙层级、命题截断、Refine/Coarsen、一般隐式转换、任意长度归纳 List、一般递归、线性资源与 PreRacket/Storage、运行期后端 |
 
 错误例子见[20 个实际负例](tutorial-zh/examples/negative/)。
 源码拒绝、独立重检差异、预算耗尽是不同情况；预算未得到判断，

@@ -134,6 +134,8 @@ with tempfile.TemporaryDirectory(prefix="pre-pie-migration-") as temp:
         for directory in ("evidence","sharing"):
             run("historical-"+directory,["sh",exp/"checked-core"/directory/"run-regression.sh"],cwd=ref)
     elif args.group=="surface":
+        run("base-construction-migration", ["python3",HERE/"constructions/run.py"],
+            env=formal_env,required=("PASS Base construction:",),timeout=600)
         run("typed-lambda-orthogonality", ["python3",HERE/"typed-lambda/run.py"],
             env=formal_env,required=("PASS typed lambda:",),timeout=600)
         for file in ("same-source.rkt","client.rkt"):
@@ -145,6 +147,9 @@ with tempfile.TemporaryDirectory(prefix="pre-pie-migration-") as temp:
             compare(label+"-old-new",old,new)
             compare(label+"-source-audit",new,audited)
             independent_replay(label+"-audit",audited)
+        # The public cons is now one ordinary small-family function. Its old
+        # two-value type is still rejected, but by type mismatch instead of
+        # a missing name. Check both distinct diagnostics against actual code.
         negatives = {"annotation.rkt":"type mismatch",
                      "large-type.rkt":"large type is not an inhabitant of U",
                      "ordinary-cons.rkt":"unbound mathematical name","opacity.rkt":"type mismatch",
@@ -155,7 +160,7 @@ with tempfile.TemporaryDirectory(prefix="pre-pie-migration-") as temp:
             for audited in (False,True):
                 run("formal-negative-"+("audit-" if audited else "")+file,[racket,src],
                     env=formal_env | ({"PREPIE_VERIFY_SOURCE":"1"} if audited else {}),
-                    reject=diagnostic,source=src)
+                    reject=("type mismatch" if file == "ordinary-cons.rkt" else diagnostic),source=src)
         old_record=HERE/"fixtures/old-record.rkt"
         run("old-record-original",[racket,old_record],env=collect_env(legacy_collection))
         run("old-record-formal-documented-delta",[racket,old_record],env=formal_env,
@@ -172,17 +177,54 @@ with tempfile.TemporaryDirectory(prefix="pre-pie-migration-") as temp:
                         table[target.id]=ast.literal_eval(statement.value)
         if len(table.get("POS",[]))!=9 or len(table.get("NEG",{}))!=31:
             raise SystemExit("unexpected pinned fixture manifest")
+        # Keep the pinned history untouched. Materialize a second fixture
+        # tree using explicit, counted source migrations, preserving exact
+        # old core syntax (pack instead of former cons/list sugar). The old
+        # reference still runs original files and the candidate runs these
+        # migrated files; no filtering of checked declarations.
+        migrated = mount / "history-migrated"
+        shutil.copytree(old_collection / "examples", migrated)
+        changes = {
+          "quickstart.rkt": {"(list b a)": "(pack b (pack a null))"},
+          "basic.rkt": {"(define (two x y) (list x y))": "(define (two x y) (pack x (pack y null)))",
+                        "(list y x)": "(pack y (pack x null))",
+                        "(ann (list Word Word)": "(ann (pack Word (pack Word null))"},
+          "lists.rkt": {"(first (list x y))": "(first (pack x (pack y null)))",
+                        "(ann (list x y)": "(ann (pack x (pack y null))",
+                        "(cons x null)": "(pack x null)",
+                        "(list null))": "(list Null null))", # preserve hygiene under shadowing
+                        "(list Word (-> Word Word))": "(pack Word (pack (-> Word Word) null))",
+                        "(pick-third (list x y z))": "(pick-third (pack x (pack y (pack z null))))",
+                        "(ann (list Word Word Word)": "(ann (pack Word (pack Word (pack Word null)))",
+                        "[_ : Word]) : Word\n  (match p [(list _) _])": "[outer : Word]) : Word\n  (match p [(list _) outer])",
+                        "(preserve-outer (list x) y)": "(preserve-outer (pack x null) y)"},
+          "negative/list-length.rkt": {"(list x x)": "(list Word x Word x)"},
+          "negative/list-synth.rkt": {"(car (list x))": "(car (pack x null))"},
+          "negative/cons-synth.rkt": {"(cons x null)": "(pack x null)"},
+          "negative/top-match-duplicate.rkt": {"(list Word)": "(pack Word null)"},
+        }
+        for rel, edits in changes.items():
+            path = migrated / rel
+            source = path.read_text()
+            for old_surface, new_surface in edits.items():
+                if source.count(old_surface) != 1:
+                    raise SystemExit("unexpected history migration occurrence: " + rel + " " + old_surface)
+                source = source.replace(old_surface, new_surface)
+            path.write_text(source)
         for rel in table["POS"]:
             label=rel.replace("/","-").replace(".rkt","")
             src=old_collection/"examples"/rel
             # Same old/new program, both truly instantiated, formal actual
             # audit mode. Canonical correspondence checked independently.
             old=trace("history-"+label+"-ref",src,collect_env(old_collection))
-            new=trace("history-"+label+"-formal",src,formal_env,audit=True)
+            new=trace("history-"+label+"-formal",migrated/rel,formal_env,audit=True)
             compare("history-"+label,old,new)
             independent_replay("history-"+label,new)
         for rel,diagnostic in table["NEG"].items():
             src=old_collection/"examples/negative"/rel
+            run("history-original-negative-"+rel,[racket,src],env=collect_env(old_collection),
+                reject=diagnostic,source=src)
+            src=migrated/"negative"/rel
             run("history-negative-"+rel,[racket,src],env=formal_env | {"PREPIE_VERIFY_SOURCE":"1"},
                 reject=diagnostic,source=src)
     elif args.group=="math":

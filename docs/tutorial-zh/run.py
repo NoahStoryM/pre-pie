@@ -27,7 +27,7 @@ NEG = {
     "06-opaque-J.rkt": "type mismatch",
     "07-no-eta.rkt": "type mismatch",
     "08-no-thunk.rkt": "type mismatch",
-    "09-cons-synth.rkt": "pack needs a Sigma type to check against",
+    "09-pack-synth.rkt": "pack needs a Sigma type to check against",
     "10-list-tail.rkt": "type mismatch",
     "11-large-record.rkt": "large type is not an inhabitant of U",
     "12-type-name.rkt": "#:type-name Type",
