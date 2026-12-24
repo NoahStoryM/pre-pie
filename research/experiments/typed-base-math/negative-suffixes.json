@@ -1,0 +1,34 @@
+{
+  "record-as-small": {
+    "body":"(: Bad U) (define Bad (Sigma ([T : U] [y : T] [q : (Id T y y)]) Null))",
+    "diagnostic":"large type is not an inhabitant of U"
+  },
+  "wrong-dependent-projection": {
+    "body":"(: bad (Pi ([x : Word] [y : Word] [p : (Id Word x x)]) (Id Word y y))) (define (bad x y p) (marked-proof (marked Word x p)))",
+    "diagnostic":"type mismatch"
+  },
+  "partial-is-not-complete": {
+    "body":"(: bad (Sigma ([T : U] [y : T] [q : (Id T y y)]) Null)) (define bad (marked Word))",
+    "diagnostic":"type mismatch"
+  },
+  "opaque-proof-not-refl": {
+    "body":"(: bad (Id (Id Anchor anchor anchor) (marked-proof (marked Anchor anchor hidden)) (ann refl (Id Anchor anchor anchor)))) (define bad refl)",
+    "diagnostic":"refl requires definitionally equal endpoints"
+  },
+  "list-not-bare-pair": {
+    "body":"(: bad (-> (Pair Word (Pair Word Null)) (Pair Word Word))) (define (bad p) p)",
+    "diagnostic":"type mismatch"
+  },
+  "old-first-class-cons": {
+    "body":"(: bad (-> Word Word (Pair Word Word))) (define bad cons)",
+    "diagnostic":"expected a non-reserved name"
+  },
+  "old-equals-unbound": {
+    "body":"(: bad (Pi ([x : Word]) (= Word x x))) (define (bad x) refl)",
+    "diagnostic":"unbound name ="
+  },
+  "old-zero-call": {
+    "body":"(: bad Null) (define bad (empty))",
+    "diagnostic":"expected a term or a nonempty application"
+  }
+}
