@@ -1,0 +1,94 @@
+Tutorial candidate verification — Racket CS 9.3
+Research baseline: consolidated tree 07ec0ce2d59c764753ff39fae72e452433a2faf1
+Current Base input: #61 eb69925f (adapter SHA256
+dfd00d4d76ee0509ef3748e70bb3a04f795be2d2644631b9078c48abe9e87c8f)
+Core/check/normalize/main and this adapter were byte-compared to the
+consolidated commit; #55/#58 were obtained from the same consolidated tree.
+
+The actual tutorial runner with --recheck passed 28 instantiation checks:
+9 positive module entries (7 tutorial modules and the 2 existing ctp
+entries), both complete README #lang modules extracted as exact text,
+and 17 expected negative files. Each negative had the required source
+file/line/column and actual diagnostic, not budget exhaustion.
+All 11 positive declaration closures (220 declarations including repeated
+prelude/imported closures) underwent aggregate independent #55 and #58
+verification plus exact stock/coarse/precise erasure comparison at 100M
+ticks. This is a finite replay, not a mathematical completeness proof.
+Old .pp command examples/four.pp also actually exited successfully.
+12 repository-relative Markdown links were checked present.
+The historical #45 branch/content was read only, not modified.
+
+Actual runner output:
+docs/tutorial-zh-base-candidate/examples/01-functions.rkt: stock/export pass (12 declarations); independent signature pass; PASS 12 declarations stock=0.201416015625 ms export=0.230224609375 ms recheck=0.14990234375 ms traversal=336
+docs/tutorial-zh-base-candidate/examples/01-functions.rkt: stock/export pass (12 declarations); coarse(245 22 145) precise(115 0 115)
+precise verify pass; stock=0.210205078125 export=0.237548828125 projection=0.59912109375 verify=0.36669921875 ms traversal=336
+PASS 12 precise declarations; exact stock/coarse erasure
+PASS docs/tutorial-zh-base-candidate/examples/01-functions.rkt
+docs/tutorial-zh-base-candidate/examples/02-products.rkt: stock/export pass (11 declarations); independent signature pass; PASS 11 declarations stock=0.22998046875 ms export=0.4912109375 ms recheck=0.28466796875 ms traversal=693
+docs/tutorial-zh-base-candidate/examples/02-products.rkt: stock/export pass (11 declarations); coarse(344 34 188) precise(146 2 143)
+precise verify pass; stock=0.232666015625 export=0.40478515625 projection=0.06640625 verify=0.134765625 ms traversal=693
+PASS 11 precise declarations; exact stock/coarse erasure
+PASS docs/tutorial-zh-base-candidate/examples/02-products.rkt
+docs/tutorial-zh-base-candidate/examples/03-records.rkt: stock/export pass (23 declarations); independent signature pass; PASS 23 declarations stock=1.40625 ms export=4.34765625 ms recheck=1.805419921875 ms traversal=7994
+docs/tutorial-zh-base-candidate/examples/03-records.rkt: stock/export pass (23 declarations); coarse(1417 77 872) precise(611 0 537)
+precise verify pass; stock=2.1318359375 export=3.784912109375 projection=0.20703125 verify=2.0068359375 ms traversal=7994
+PASS 23 precise declarations; exact stock/coarse erasure
+PASS docs/tutorial-zh-base-candidate/examples/03-records.rkt
+docs/tutorial-zh-base-candidate/examples/04-equality.rkt: stock/export pass (9 declarations); independent signature pass; PASS 9 declarations stock=0.257568359375 ms export=0.472412109375 ms recheck=0.31201171875 ms traversal=982
+docs/tutorial-zh-base-candidate/examples/04-equality.rkt: stock/export pass (9 declarations); coarse(514 30 215) precise(179 0 179)
+precise verify pass; stock=0.26806640625 export=0.451416015625 projection=0.067138671875 verify=2.7294921875 ms traversal=982
+PASS 9 precise declarations; exact stock/coarse erasure
+PASS docs/tutorial-zh-base-candidate/examples/04-equality.rkt
+docs/tutorial-zh-base-candidate/examples/05-provider.rkt: stock/export pass (16 declarations); independent signature pass; PASS 16 declarations stock=0.34521484375 ms export=0.59521484375 ms recheck=0.802978515625 ms traversal=1630
+docs/tutorial-zh-base-candidate/examples/05-provider.rkt: stock/export pass (16 declarations); coarse(738 22 400) precise(499 0 360)
+precise verify pass; stock=0.301513671875 export=1.0390625 projection=0.11572265625 verify=0.5927734375 ms traversal=1630
+PASS 16 precise declarations; exact stock/coarse erasure
+PASS docs/tutorial-zh-base-candidate/examples/05-provider.rkt
+docs/tutorial-zh-base-candidate/examples/05-facade.rkt: stock/export pass (3 declarations); independent signature pass; PASS 3 declarations stock=0.094482421875 ms export=0.110595703125 ms recheck=0.085693359375 ms traversal=72
+docs/tutorial-zh-base-candidate/examples/05-facade.rkt: stock/export pass (3 declarations); coarse(76 9 43) precise(28 0 28)
+precise verify pass; stock=0.095458984375 export=0.19384765625 projection=0.030517578125 verify=0.28564453125 ms traversal=72
+PASS 3 precise declarations; exact stock/coarse erasure
+PASS docs/tutorial-zh-base-candidate/examples/05-facade.rkt
+docs/tutorial-zh-base-candidate/examples/05-client.rkt: stock/export pass (26 declarations); independent signature pass; PASS 26 declarations stock=14.8935546875 ms export=1.294921875 ms recheck=1.0810546875 ms traversal=2984
+docs/tutorial-zh-base-candidate/examples/05-client.rkt: stock/export pass (26 declarations); coarse(1303 43 682) precise(819 1 616)
+precise verify pass; stock=0.658935546875 export=1.44970703125 projection=0.188232421875 verify=1.112548828125 ms traversal=2984
+PASS 26 precise declarations; exact stock/coarse erasure
+PASS docs/tutorial-zh-base-candidate/examples/05-client.rkt
+research/experiments/base-surface-next/examples/ctp/endomorphisms.rkt: stock/export pass (52 declarations); independent signature pass; PASS 52 declarations stock=11.989990234375 ms export=35.253173828125 ms recheck=34.498291015625 ms traversal=99126
+research/experiments/base-surface-next/examples/ctp/endomorphisms.rkt: stock/export pass (52 declarations); coarse(14079 219 6838) precise(5974 0 4337)
+precise verify pass; stock=11.771728515625 export=32.707275390625 projection=1.251220703125 verify=17.0703125 ms traversal=99126
+PASS 52 precise declarations; exact stock/coarse erasure
+PASS research/experiments/base-surface-next/examples/ctp/endomorphisms.rkt
+research/experiments/base-surface-next/examples/ctp/client.rkt: stock/export pass (53 declarations); independent signature pass; PASS 53 declarations stock=13.21826171875 ms export=34.827880859375 ms recheck=57.5439453125 ms traversal=99444
+research/experiments/base-surface-next/examples/ctp/client.rkt: stock/export pass (53 declarations); coarse(14150 228 6868) precise(5999 0 4362)
+precise verify pass; stock=11.560302734375 export=33.049560546875 projection=1.30810546875 verify=15.73583984375 ms traversal=99444
+PASS 53 precise declarations; exact stock/coarse erasure
+PASS research/experiments/base-surface-next/examples/ctp/client.rkt
+README-standalone-1.rkt: stock/export pass (6 declarations); independent signature pass; PASS 6 declarations stock=0.111083984375 ms export=0.136962890625 ms recheck=0.128173828125 ms traversal=112
+README-standalone-1.rkt: stock/export pass (6 declarations); coarse(118 13 69) precise(50 0 50)
+precise verify pass; stock=0.146484375 export=0.142578125 projection=0.035888671875 verify=0.070556640625 ms traversal=112
+PASS 6 precise declarations; exact stock/coarse erasure
+PASS README-standalone-1.rkt
+README-standalone-2.rkt: stock/export pass (9 declarations); independent signature pass; PASS 9 declarations stock=0.580322265625 ms export=1.370849609375 ms recheck=0.9638671875 ms traversal=4347
+README-standalone-2.rkt: stock/export pass (9 declarations); coarse(819 39 472) precise(366 0 302)
+precise verify pass; stock=0.921875 export=1.576171875 projection=0.0966796875 verify=0.35888671875 ms traversal=4347
+PASS 9 precise declarations; exact stock/coarse erasure
+PASS README-standalone-2.rkt
+PASS negative/01-universe.rkt [U is a large type, not an inhabitant of U; source location]
+PASS negative/02-false-refl.rkt [type mismatch; source location]
+PASS negative/03-private-marker.rkt [private proof introduction; source location]
+PASS negative/04-large-refl.rkt [U is a large type, not an inhabitant of U; source location]
+PASS negative/05-opaque.rkt [type mismatch; source location]
+PASS negative/06-opaque-J.rkt [type mismatch; source location]
+PASS negative/07-no-eta.rkt [type mismatch; source location]
+PASS negative/08-no-thunk.rkt [type mismatch; source location]
+PASS negative/09-cons-synth.rkt [pack needs a Sigma type to check against; source location]
+PASS negative/10-list-tail.rkt [type mismatch; source location]
+PASS negative/11-large-record.rkt [large type is not an inhabitant of U; source location]
+PASS negative/12-type-name.rkt [#:type-name Type; source location]
+PASS negative/13-wrong-proof.rkt [type mismatch; source location]
+PASS negative/14-motive-limit.rkt [expected result not syntactically available; source location]
+PASS negative/15-schema-export.rkt [provided identifier is not defined or required; source location]
+PASS negative/16-ann-definition-limit.rkt [expected record or annotated definition; source location]
+PASS negative/17-struct-limit.rkt [expected record or annotated definition; source location]
+9 positive modules + 2 README modules + 17 negative = 28 instantiation checks passed; #55 and #58 independent trace replay
