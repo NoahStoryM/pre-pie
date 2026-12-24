@@ -27,7 +27,8 @@ is retained. If a separate annotation already precedes a definition, its
 RHS ascription/typed lambda remains an expression; both assertions must
 be checked, not selected by the adapter.
 
-An explicitly typed recursive function head preserves each parameter group:
+An explicitly typed nested function head preserves each parameter group
+(syntactic recursion in the header, not a recursive function definition):
 
     (define ((id [A : U]) [x : A]) : A x)
     = (define id (ann (λ (A) (λ (x) x))
