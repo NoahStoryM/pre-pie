@@ -1,6 +1,6 @@
 # Pre-Pie 入门：用 Base 写数学程序
 
-面向熟悉 Racket / Typed Racket 的程序员。学习重点是**普通定义、类型依赖、证明和派生语法**，而不是实现细节。本教程使用已合入 master 的阶段一正式 collection，保留 [#61 的隔离 Base 原型](https://github.com/NoahStoryM/pre-pie/pull/61) 的数学语义与 [研究汇流基线](https://github.com/NoahStoryM/pre-pie/tree/0b2051ecc0fd0459f1b114385de3bb2db1c1031e/docs/tutorial-zh-base-candidate) 的已验收内容，并新增普通数学库。它承接 [#45 的冻结中文教程（旧版，完整历史）](https://github.com/NoahStoryM/pre-pie/tree/0ee1e3ae10d9acd60398ae2879a82ba3aee09486/docs/tutorial-zh)。**本文档为下一次 Base 迁移候选，建立在已合入 master 的阶段一基线上；尚未合并或发版。**
+面向熟悉 Racket / Typed Racket 的程序员。学习重点是**普通定义、类型依赖、证明和派生语法**，而不是实现细节。本教程使用已合入 master 的阶段一正式 collection，保留 [#61 的隔离 Base 原型](https://github.com/NoahStoryM/pre-pie/pull/61) 的数学语义与 [研究汇流基线](https://github.com/NoahStoryM/pre-pie/tree/0b2051ecc0fd0459f1b114385de3bb2db1c1031e/docs/tutorial-zh-base-candidate) 的已验收内容，并新增普通数学库。它承接 [#45 的冻结中文教程（旧版，完整历史）](https://github.com/NoahStoryM/pre-pie/tree/0ee1e3ae10d9acd60398ae2879a82ba3aee09486/docs/tutorial-zh)。**本文档对应已合入 master 的 [Base 正式迁移 #70](https://github.com/NoahStoryM/pre-pie/pull/70)（[3916adc1](https://github.com/NoahStoryM/pre-pie/tree/3916adc1c7f027d84437109aa04dd3696c3d814a)），尚未发版。**
 
 ## 0. 运行和阅读方式
 
@@ -34,6 +34,11 @@ python3 docs/tutorial-zh/run.py --recheck
 ```
 
 第二条通过同一正式 collection 的真实 Base 和 Checked Core 独立重检；默认运行也必须通过原始源检查。独立重检是明确的第二关，不是替代源检查。可用 `PREPIE_VERIFY_SOURCE=1 racket ...` 对单个程序启用。旧 `.pp` 入口仍可用 `racket main.rkt examples/four.pp` 观察类型与正规形，但它没有本教程的 Base 表层语法，两者不应混用。
+
+若已熟悉 Racket，建议顺序阅读 `01-functions` 与 `07-typed-lambda`，再读
+`02-products`、`03-records`、`04-equality`、`05-provider`/`05-facade`/`05-client`、
+`06-math-library`，最后看 `ctp/endomorphisms` 与 `ctp/client`。
+文件名中的 `07` 不表示必须等到数学库之后才学习带类型 λ。
 
 ## 1. 函数，以及作为小类型的类型参数
 
@@ -113,7 +118,9 @@ python3 docs/tutorial-zh/run.py --recheck
 | `(list Word a Word b)` | `(ann (pack a (pack b null)) (List Word Word))`（相应匿名 Σ） |
 | `(list* Word a Word b)` | `(ann (pack a b) (Pair Word Word))` |
 
-`list*`/`list` 是依赖构造宏，接收交错的类型和值。例如 `A : U, a : A` 时 `(list* U A A a)` 的类型是 `(Σ ([T : U]) T)`，最后一组是尾类型和尾值，不再包装一层。在后续类型中，前缀若是经原生卫生宏展开后的已有变量，则按绑定身份抽象；重复前缀按顺序遮蔽，值仍在原作用域。一般表达式不自动猜测依赖；固定 Null 尾不作为锚，也不会被抽象。`(list)` 就是一个 Null 项，`list*` 至少一组。
+`list*`/`list` 是依赖构造宏，接收交错的类型和值。例如 `A : U, a : A` 时 `(list* U A A a)` 的类型是 `(Σ ([T : U]) T)`，最后一组是尾类型和尾值，不再包装一层。在后续类型中，前缀若是经原生卫生宏展开后的已有变量，则按绑定身份抽象；重复前缀按顺序遮蔽，值仍在原作用域。一般表达式不自动猜测依赖；固定 Null 尾不作为锚，也不会被抽象。`(list)` 就是一个 Null 项，`list*` 至少一组。更多可运行
+的依赖构造、部分应用和遮蔽例子可见
+[现行构造验收模块](../../tests/migration/constructions/positive.rkt)。
 
 `Null` 与 `null` 通过现有 Π、Σ、Id 派生；没有增加单位类型原语。`(List Word)` 不是 Word，它还有一个 Null 尾端。并非任意长度的递归运行期 List。
 
@@ -271,4 +278,4 @@ Racket 的 `require/provide` 管理原生绑定；`imports` 指明允许进入�
 | 旧表层拒绝空 Sigma/空 record | 当前空 Σ 折叠；空记录对应 Null |
 | 独立签名为主 | 亦可内联具名/匿名 λ 及显式 ann 定义 |
 
-旧 #45 所用 collection、语法及验收记录依旧可独立取用；本教程没有覆盖或删除它。术语上，阶段一基线已合入 master，本次后续 Base 候选尚未合并或发布；一般类型/依赖 motive 推断、Refine/Coarsen、完整宇宙层级、线性资源、Storage 与运行后端都**未因此加入**。更深入可读 [历史原型说明](https://github.com/NoahStoryM/pre-pie/blob/0b2051ecc0fd0459f1b114385de3bb2db1c1031e/research/experiments/base-surface-next/README.md) 和 [冻结核心规范](../../spec/core.md)。
+旧 #45 所用 collection、语法及验收记录依旧可独立取用；本教程没有覆盖或删除它。术语上，阶段一基线与 #70 Base 迁移均已合入 master，尚未发布版本；一般类型/依赖 motive 推断、透明局部 let 与直接应用特化、Refine/Coarsen、完整宇宙层级、线性资源、Storage 与运行后端都**未因此加入**。更深入可读 [历史原型说明](https://github.com/NoahStoryM/pre-pie/blob/0b2051ecc0fd0459f1b114385de3bb2db1c1031e/research/experiments/base-surface-next/README.md) 和 [冻结核心规范](../../spec/core.md)。
