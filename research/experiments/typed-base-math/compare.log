@@ -1,0 +1,8 @@
+terra-prepie-constructor-baseline/ordinary.pp: stock/export pass (35 declarations); coarse(1408 69 655) precise(627 0 570)
+coarse verify pass 1.468017578125 ms
+precise verify pass; stock=0.533203125 export=1.316162109375 projection=0.23291015625 verify=0.4736328125 ms traversal=3952
+PASS 35 precise declarations; exact stock/coarse erasure and independent prefix checks
+terra-prepie-constructor-baseline/ctp-finite.pp: stock/export pass (30 declarations); coarse(1489 83 824) precise(762 0 604)
+coarse verify pass 9.700927734375 ms
+precise verify pass; stock=2.928466796875 export=8.054443359375 projection=0.1279296875 verify=4.91845703125 ms traversal=24855
+PASS 30 precise declarations; exact stock/coarse erasure and independent prefix checks
