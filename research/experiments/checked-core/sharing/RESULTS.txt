@@ -1,0 +1,106 @@
+Racket 9.3; #55 03cf0e08, frozen producer/verifier
+
+Latest smoke (exit 0)
+raco test: (file "research/experiments/checked-core/sharing/smoke.rkt")
+PASS open ΠΣId, shared ordinary nodes, independent opacity and negative checks
+33 tests passed
+
+All 285 ordinary declarations (exit 0; smoke was 30 before additional boundary assertions)
+raco test: (file "research/experiments/checked-core/sharing/smoke.rkt")
+PASS open ΠΣId, shared ordinary nodes, independent opacity and negative checks
+30 tests passed
+examples/four.pp: stock/export pass (5 declarations); coarse(49 3 36) precise(33 0 33)
+coarse verify pass 0.056884765625 ms
+precise verify pass; stock=0.145751953125 export=0.178955078125 projection=0.0234375 verify=0.048583984375 ms traversal=52
+PASS 5 precise declarations; exact stock/coarse erasure and independent prefix checks
+examples/pairs.pp: stock/export pass (3 declarations); coarse(72 7 48) precise(47 2 43)
+coarse verify pass 0.074462890625 ms
+precise verify pass; stock=0.126708984375 export=0.126708984375 projection=0.0302734375 verify=0.062255859375 ms traversal=130
+PASS 3 precise declarations; exact stock/coarse erasure and independent prefix checks
+examples/identity.pp: stock/export pass (23 declarations); coarse(1104 53 456) precise(359 0 358)
+coarse verify pass 0.884765625 ms
+precise verify pass; stock=0.45703125 export=0.874267578125 projection=0.10595703125 verify=0.311767578125 ms traversal=2184
+PASS 23 precise declarations; exact stock/coarse erasure and independent prefix checks
+research/experiments/refine/subset.pp: stock/export pass (43 declarations); coarse(6547 160 3229) precise(3413 0 2388)
+coarse verify pass 18.658203125 ms
+precise verify pass; stock=5.657958984375 export=16.14208984375 projection=0.691650390625 verify=7.85302734375 ms traversal=50176
+PASS 43 precise declarations; exact stock/coarse erasure and independent prefix checks
+research/experiments/executable/classifier.pp: stock/export pass (31 declarations); coarse(1288 58 663) precise(559 0 555)
+coarse verify pass 2.228515625 ms
+precise verify pass; stock=1.344970703125 export=3.384033203125 projection=0.1484375 verify=0.779052734375 ms traversal=9466
+PASS 31 precise declarations; exact stock/coarse erasure and independent prefix checks
+research/experiments/coarsen/prop-bundles.pp: stock/export pass (5 declarations); coarse(187 10 92) precise(85 0 82)
+coarse verify pass 0.191162109375 ms
+precise verify pass; stock=0.119873046875 export=0.242431640625 projection=0.030029296875 verify=0.12841796875 ms traversal=314
+PASS 5 precise declarations; exact stock/coarse erasure and independent prefix checks
+research/experiments/coarsen/split-classifier.pp: stock/export pass (38 declarations); coarse(20772 169 8821) precise(16258 0 8208)
+coarse verify pass 48.5712890625 ms
+precise verify pass; stock=6.5947265625 export=25.073974609375 projection=3.167236328125 verify=41.48974609375 ms traversal=89138
+PASS 38 precise declarations; exact stock/coarse erasure and independent prefix checks
+research/experiments/ctp/category.pp: stock/export pass (43 declarations); coarse(92511 1558 20470) precise(21889 0 16664)
+coarse verify pass 685.37451171875 ms
+precise verify pass; stock=55.446533203125 export=135.944580078125 projection=4.5068359375 verify=146.185546875 ms traversal=400267
+PASS 43 precise declarations; exact stock/coarse erasure and independent prefix checks
+research/experiments/product-layout/layout.pp: stock/export pass (49 declarations); coarse(1494 124 962) precise(751 0 720)
+coarse verify pass 2.97021484375 ms
+precise verify pass; stock=1.550537109375 export=3.7646484375 projection=0.203125 verify=1.284912109375 ms traversal=10297
+PASS 49 precise declarations; exact stock/coarse erasure and independent prefix checks
+research/experiments/truncation/trunc-interface.pp: stock/export pass (39 declarations); coarse(13471 291 4202) precise(3416 8 3376)
+coarse verify pass 101.620361328125 ms
+precise verify pass; stock=15.896484375 export=30.98193359375 projection=0.7685546875 verify=16.301025390625 ms traversal=78968
+PASS 39 precise declarations; exact stock/coarse erasure and independent prefix checks
+research/experiments/checked-core/evidence/substituted-refl.pp: stock/export pass (2 declarations); coarse(106 6 47) precise(36 0 36)
+coarse verify pass 0.110107421875 ms
+precise verify pass; stock=0.115478515625 export=0.158203125 projection=0.02685546875 verify=0.06787109375 ms traversal=226
+PASS 2 precise declarations; exact stock/coarse erasure and independent prefix checks
+research/experiments/checked-core/evidence/substituted-refl-annotated.pp: stock/export pass (2 declarations); coarse(121 9 56) precise(36 0 36)
+coarse verify pass 0.111083984375 ms
+precise verify pass; stock=0.11083984375 export=0.173095703125 projection=0.046875 verify=0.064697265625 ms traversal=277
+PASS 2 precise declarations; exact stock/coarse erasure and independent prefix checks
+research/experiments/checked-core/evidence/sigma-substituted-refl.pp: stock/export pass (2 declarations); coarse(85 5 44) precise(45 0 34)
+coarse verify pass 0.100830078125 ms
+precise verify pass; stock=0.078125 export=0.128662109375 projection=0.025146484375 verify=0.106689453125 ms traversal=203
+PASS 2 precise declarations; exact stock/coarse erasure and independent prefix checks
+
+Conservative check-only stage (record HOLD, exit 1; pre-parameterization same logic)
+shared: stock/export pass (43 declarations); coarse(1643 79 875) precise(736 0 732)
+coarse verify pass 2.87841796875 ms
+precise verify pass; stock=1.20654296875 export=6.470703125 projection=0.239990234375 verify=1.5576171875 ms traversal=13350
+PASS 43 precise declarations; exact stock/coarse erasure
+open-composition: stock/export pass (54 declarations); coarse(1577 134 1018) precise(798 0 765)
+coarse verify pass 2.69384765625 ms
+precise verify pass; stock=1.531494140625 export=3.781494140625 projection=0.216552734375 verify=1.3076171875 ms traversal=10554
+PASS 54 precise declarations; exact stock/coarse erasure
+record-expanded: stock/export pass (53 declarations); coarse(4181258 45870 1658512) precise(2528543 27161 1260229)
+pre-pie: normalization budget exhausted (no judgment)
+
+Final precise variant assembled/records (exit 0)
+shared: stock/export pass (43 declarations); coarse(1643 79 875) precise(736 0 732)
+coarse verify pass 4.619873046875 ms
+precise verify pass; stock=2.23828125 export=5.339599609375 projection=0.20947265625 verify=1.737060546875 ms traversal=13350
+PASS 43 precise declarations; exact stock/coarse erasure
+open-composition: stock/export pass (54 declarations); coarse(1577 134 1018) precise(798 0 765)
+coarse verify pass 2.489990234375 ms
+precise verify pass; stock=1.723388671875 export=4.05419921875 projection=0.2646484375 verify=1.189453125 ms traversal=10554
+PASS 54 precise declarations; exact stock/coarse erasure
+record-expanded: stock/export pass (53 declarations); coarse(4181258 45870 1658512) precise(145102 0 76439)
+coarse verify: no judgment
+precise verify pass; stock=1643.093994140625 export=7392.7255859375 projection=63.6728515625 verify=2485.198974609375 ms traversal=26570483
+PASS 53 precise declarations; exact stock/coarse erasure
+
+Tdemo statistics and full records (exit 0)
+Tdemo coarse (2133551 23135 709841) precise (25143 0 12377)
+precise prefix 53 ends NamedDiagonalMatchesStock: pass (2304.830078125 ms)
+aggregate records passed
+
+Precise record minimum budget (exit 0)
+precise 53 declarations: exact minimum verifier budget 31542480 (one-less no judgment)
+
+#54 full source assembled via its own check.rkt recipe (exit 0)
+#54 combined source: stock/export pass (103 declarations); coarse(223107 2379 52528) precise(58272 6 40151)
+coarse verify: no judgment
+precise verify pass; stock=317.604248046875 export=2059.42333984375 projection=24.919189453125 verify=2987.498779296875 ms traversal=6173674
+PASS 103 precise declarations; exact stock/coarse erasure
+
+Frozen core 156 + prior #55 52 RackUnit tests pass, #53 46+30 pass; frozen files byte identical.
+208 tests passed
