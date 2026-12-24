@@ -1,0 +1,54 @@
+Racket 9.3 | frozen master 397a83b9, verifier #53 4e183cd8
+
+Ordinary regression (after Refl fix; exit=0; wall times observational)
+raco test: (file "research/experiments/checked-core/evidence/smoke.rkt")
+Exported 12 declarations; annotation traversal 425
+PASS open J and old/new core equality
+PASS source negatives, evidence loss, wrong evidence and distinct exhaustion
+52 tests passed
+examples/four.pp: stock/export pass (5 declarations); independent signature pass; PASS 5 declarations stock=0.128662109375 ms export=0.154052734375 ms recheck=0.05615234375 ms traversal=52
+examples/pairs.pp: stock/export pass (3 declarations); independent signature pass; PASS 3 declarations stock=0.1015625 ms export=0.13671875 ms recheck=0.076171875 ms traversal=130
+examples/identity.pp: stock/export pass (23 declarations); independent signature pass; PASS 23 declarations stock=0.431396484375 ms export=0.96044921875 ms recheck=0.957763671875 ms traversal=2184
+research/experiments/refine/subset.pp: stock/export pass (43 declarations); independent signature pass; PASS 43 declarations stock=5.77685546875 ms export=16.18212890625 ms recheck=17.988037109375 ms traversal=50176
+research/experiments/executable/classifier.pp: stock/export pass (31 declarations); independent signature pass; PASS 31 declarations stock=1.504150390625 ms export=2.88427734375 ms recheck=3.471923828125 ms traversal=9466
+research/experiments/coarsen/prop-bundles.pp: stock/export pass (5 declarations); independent signature pass; PASS 5 declarations stock=0.175048828125 ms export=0.236328125 ms recheck=0.19873046875 ms traversal=314
+research/experiments/coarsen/split-classifier.pp: stock/export pass (38 declarations); independent signature pass; PASS 38 declarations stock=9.1728515625 ms export=24.0107421875 ms recheck=76.11083984375 ms traversal=89138
+research/experiments/ctp/category.pp: stock/export pass (43 declarations); independent signature pass; PASS 43 declarations stock=63.578369140625 ms export=135.8154296875 ms recheck=691.6943359375 ms traversal=400267
+research/experiments/product-layout/layout.pp: stock/export pass (49 declarations); independent signature pass; PASS 49 declarations stock=1.6767578125 ms export=2.261474609375 ms recheck=2.4072265625 ms traversal=10297
+research/experiments/truncation/trunc-interface.pp: stock/export pass (39 declarations); independent signature pass; PASS 39 declarations stock=16.23486328125 ms export=26.015380859375 ms recheck=92.018798828125 ms traversal=78968
+research/experiments/checked-core/evidence/substituted-refl.pp: stock/export pass (2 declarations); independent signature pass; PASS 2 declarations stock=0.134521484375 ms export=0.158203125 ms recheck=0.126953125 ms traversal=226
+research/experiments/checked-core/evidence/substituted-refl-annotated.pp: stock/export pass (2 declarations); independent signature pass; PASS 2 declarations stock=0.107177734375 ms export=0.288818359375 ms recheck=0.111328125 ms traversal=277
+
+Independent Sigma fixture (separate run, exit=0)
+sigma-substituted-refl.pp: stock/export pass (2 declarations); independent signature pass; exact per-declaration core/type PASS; traversal=203
+
+Independent reviewer counterexample BEFORE fix (exit=1, old/export pass, recheck rejected):
+research/experiments/checked-core/evidence/substituted-refl.pp: stock/export pass (2 declarations); checked-core: unsupported or checking-only raw term; add explicit Ann
+
+AFTER fix (exit=0):
+research/experiments/checked-core/evidence/substituted-refl.pp: stock/export pass (2 declarations); independent signature pass; PASS 2 declarations stock=0.17431640625 ms export=0.19384765625 ms recheck=0.104248046875 ms traversal=226
+research/experiments/checked-core/evidence/substituted-refl-annotated.pp: stock/export pass (2 declarations); independent signature pass; PASS 2 declarations stock=0.0986328125 ms export=0.15966796875 ms recheck=0.105712890625 ms traversal=277
+
+Assembled units (exit=1 at record-expanded expected budget HOLD):
+shared: stock/export pass (43 declarations); independent signature pass; PASS 43 declarations stock=1.951416015625 ms export=4.200439453125 ms recheck=5.74267578125 ms traversal=13350
+open-composition: stock/export pass (54 declarations); independent signature pass; PASS 54 declarations stock=1.672607421875 ms export=4.19775390625 ms recheck=2.35400390625 ms traversal=10554
+record-expanded: stock/export pass (53 declarations); pre-pie: normalization budget exhausted (no judgment)
+
+Record threshold and shortest failing cumulative prefix (exit=0; expected no judgment at 49):
+stock 22063277: no-judgment; stock 22063278: 53
+exporter passed 53 declarations, traversal 26570483
+prefix 48 ends Fdemo: pass (2511.791015625 ms)
+prefix 50 ends NamedHom: no-judgment (8241.5849609375 ms)
+prefix 49 ends Tdemo: no-judgment (9335.6015625 ms)
+prefix 48 ends Fdemo: pass (2266.804443359375 ms)
+prefix 49 ends Tdemo: no-judgment (8025.666015625 ms)
+#f
+
+Scope-aware evidence statistics (tree occurrences, not heap allocations):
+53 declaration totals (evidence nodes, Ann nodes, erased nodes, adjacent identical Ann types): (4181258 45870 145102 3)
+Tdemo: (2133551 23135 25143 1)
+
+#54 full 103-declaration assembly (exit=1 at expected budget HOLD):
+#54 combined source: stock/export pass (103 declarations); pre-pie: normalization budget exhausted (no judgment)
+
+Frozen private/core.rkt, private/check.rkt, private/normalize.rkt and #53 verify.rkt byte-compared against input: identical.
