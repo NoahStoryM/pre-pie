@@ -1,0 +1,323 @@
+# Pre-Pie 用户侧语言参考
+
+本文记录 master 在 [第一阶段正式迁移 #64](https://github.com/NoahStoryM/pre-pie/pull/64)
+之后的受检用户语言（合并基线 `ee943e7c`）。不是发布说明，也不将 research
+目录中的候选方案视为已公开功能。请先读
+[渐进中文教程](tutorial-zh/README.md)，再用本文查阅语法、类型与边界。
+
+## 1. 运行与语言层次
+
+Racket CS 9.3（full distribution），在仓库根目录：
+
+```sh
+raco pkg install --link --name pre-pie "$PWD"
+racket docs/tutorial-zh/examples/01-functions.rkt
+python3 docs/tutorial-zh/run.py --recheck
+```
+
+第三条命令自己创建临时 collection，不依赖已安装的包。用
+`PREPIE_VERIFY_SOURCE=1 racket your-program.rkt` 开启单模块独立重检。
+正常模式也先检查原始源项。启用重检才会再走证据生成、精确投影、
+独立验证与对照。数学程序检查成功通常没有终端文字输出。
+
+| 层次 | 本阶段职责 |
+|---|---|
+| Racket | 读取模块、卫生宏与绑定身份 |
+| Base | 用户语法、有限模式、依赖记录、模块闭包与标准绑定 |
+| Elaborator | 降解后的源项、双向类型检查、源标注；可选的独立验证入口 |
+| Kernel | 数学规则、作用域及独立受检核心；不信任宏或未经验证的证据 |
+| 普通数学库 | 由核心构造并检查的数学定义和证明 |
+
+旧 `.pp` 文件依然使用 `racket main.rkt examples/four.pp`。它是另一个
+保留的源入口，直接打印类型和正规形，不等同于新用户语言。
+特别是旧原生 refl 检查式语法与新用户 `refl` 函数不能混用。
+
+## 2. 声明、类型和函数
+
+以下表中 A、B 表示类型，e 表示项；不是固定关键字。
+
+| 语法 | 含义 |
+|---|---|
+| `U` | 小类型的类型；本身是大类型，无项的综合规则，**不是** U 的元素 |
+| `Word` | 唯一内建抽象小原子类型；无内建字面量或算术 |
+| `(: name T)` 后接 `(define name e)` | 非递归透明定义，必须相邻 |
+| `(: f T)` 后接 `(define (f x ...) e)` | 函数形式定义，降为 λ |
+| `(define (f [x : A] ...) : R e)` | 同上，内联依赖签名；更早参数可用于后续参数类型和结果类型 |
+| `define-opaque` | 同样两种签名/定义方式，正文检查后不参与 δ 展开（同模块与跨模块均然） |
+| `(ann e A)` | 表达式标注，检查 e : A，供综合；不是新核心节点 |
+| `(Π ([x : A] ...) R)` / `Pi` | 依赖函数类型，向右嵌套 |
+| `(→ A B ... R)` / `->` | 非依赖 Π，向右嵌套 |
+| `(λ (x ...) e)` / `lambda` | 函数抽象，依预期 Π 检查 |
+| `(f a b ...)` | 左结合的一元应用；允许部分应用 |
+
+默认项按声明顺序可见，不能前向引用或递归引用。绑定具有词法作用域；
+内层变量可以遮蔽普通外围名称及 Null/null/refl/List 等标准绑定；卫生宏仍引用定义处的绑定。固定核心关键字不能作为数学绑定重用，标准绑定的名称在顶层命名空间保留。
+同一 binder list 不允许重复名称。匿名 λ 不凭自身综合类型，常用
+ann 补足应用的函数头类型。没有一般类型推断或隐式参数搜索。
+
+```racket
+#lang pre-pie
+(: id (Pi ([A : U] [x : A]) A))
+(define (id A x) x)
+
+(define (same-id [A : U] [x : A]) : A x)
+(: word-id (-> Word Word))
+(define word-id (id Word))
+
+(define (law [x : Word]) : (= Word (word-id x) (same-id Word x))
+  (refl Word x))
+
+(define (Diagonal [A : U]) : U (Pair A A))
+(define (Twice [F : (-> U U)] [A : U]) : U (F (F A)))
+(: Four U)
+(define Four (Twice Diagonal Word))
+```
+
+Base 的**零元柯里化**是语法空折叠，不是运行期调用或者 thunk：
+
+| 表层写法 | 展开 |
+|---|---|
+| `(Π () R)`、`(→ R)` | `R` |
+| `(Σ () R)` | `R` |
+| `(λ () e)` | `e` |
+| `(f)` | `f` |
+| `(define (f) body)`（有适当签名） | `(define f body)` |
+
+箭头必须有结果，`(->)` 拒绝。旧 raw 入口的省略规则不从此表类推。
+
+大小由形成规则决定。小类型例如 Word、`(→ Word Word)` 可以作为
+U 的项；`(Π ([A : U]) A)` 和 `(→ U U)` 是合法大类型，能作为
+显式函数签名和参数类型，但不能当成 U 的元素，也没有对所有大类型
+量化的对象宇宙。
+
+## 3. 积、依赖对、Null 与定长异构 List
+
+| 语法 | 含义 |
+|---|---|
+| `(Σ ([x : A] ...) B)` / `Sigma` | 依赖对类型，后续类型可以使用先前绑定 |
+| `(Pair A B)` / `(Pairof A B)` | 非依赖 Σ 的派生语法 |
+| `(cons a b)` / `(pack a b)` | 在预期 Σ 类型下检查构造 |
+| `(car p)`、`(cdr p)` | 类型导向地派生 split，允许依赖结果 |
+| `(split p (z C) ((x y) k))` | 依赖消去；z 只绑定在目标 C，x、y 只绑定在分支 k |
+| `Null`、`null` | 可缩类型及其中心，由已有 Π、Σ、Id 派生 |
+| `(List T ...)`、`(list e ...)` | 定长异构积及其构造，卫生宏展开至 Pair/cons 与 Null/null |
+
+`(Pair A B)` 是 `(Σ ([fresh : A]) B)`，其中 fresh 不捕获 B。
+`(List)` 是 Null，`(List A)` 是 `(Pair A Null)`，不是 A；
+`(List A B)` 是 `(Pair A (Pair B Null))`。
+`(list a b)` 展开为 `(cons a (cons b null))`，零元 `(list)` 是 null。
+它们不是任意长度的递归 List，也没有 Listof。
+
+一般的 cons/pack 和非空 list 是**检查式构造语法**，不是可裸取、
+部分应用的通用一等函数。两个项不足以推断任意依赖 Σ；故在普通函数
+体的预期类型中可直接写 cons，但在 car 的参数处常需
+`(car (ann (cons x y) (Pair Word Word)))`。Pair、List、= 等形成
+别名支持合法大类型，不是只量化小类型的普通函数。
+
+Null 是已有构造的全路径空间：
+`(Σ ([f : (→ Word Word)]) (= (→ Word Word) (λ (w) w) f))`。
+null 为恒等函数和 refl 证据组成的依赖对。任意 Null 项 u 可由普通
+定理 unit-contract 证明 `(= Null null u)`。这不是判断 η，也不表示
+任何零槽资源可被擦除。当前没有机器布局语义。
+
+```racket
+#lang pre-pie
+(define (select [p : (Σ ([A : U]) A)]) : (car p)
+  (split p (z (car z)) ((A x) x)))
+
+(define (first [a : Word] [b : Word]) : Word
+  (car (ann (cons a b) (Pair Word Word))))
+
+(define (make-pair [A : U] [B : U] [a : A] [b : B]) : (Pair A B)
+  (cons a b))
+
+(define (swap [p : (List Word (-> Word Word))])
+  : (List (-> Word Word) Word)
+  (match-define (list a f) p)
+  (list f a))
+```
+
+显式小类型 make-pair 是可派生的一等函数（这里展示实际可定义的普通函数，
+不是已有通用库绑定）。相似的依赖构造接受 A : U 及 B : A → U。
+这些小类型族不能代替所有合法大 Σ 的检查式构造。#63 的静态 typeof、
+自动标注提取以及通用一等 cons 未实现；仅从 ann 的语法抽取 T，甚至
+可能忽略坏正文，不等于得到检查器认证的类型综合结果。
+
+## 4. 相等与证明
+
+| 语法 | 含义 |
+|---|---|
+| `(= A a b)` / `(Id A a b)` | A 中 a、b 的命题相等类型，不是布尔判断 |
+| `(refl A a)` | 小类型 A 中 a 的自反性；公开普通透明函数，可以部分应用 |
+| `(J p (y q C) k)` | based J，对身份 p 做依赖消去 |
+| `#%refl` | 私有 introduction，**不能在用户语言直接使用** |
+
+定义相等由正规化比较决定；命题相等是 Id 类型中的值，不会使端点
+自动定义相等。公开 refl 的类型是
+`(Π ([A : U] [x : A]) (= A x x))`，可用于端点定义相等的目标。
+大 Id 如 `(= U Word Word)` 合法形成，但 `(refl U Word)` 不成立；
+对已有大 Id 证据可用 J 消去，且允许合法大 motive。
+J 的 y、q 只绑定在 C 中，k 在原上下文中检查；对实际反身证据才
+有 β 化简，中立或不透明证明可能阻塞归约。
+
+```racket
+#lang pre-pie
+(define (sym [A : U] [a : A] [b : A] [p : (= A a b)])
+  : (= A b a)
+  (J p (y q (= A y a)) (refl A a)))
+
+(define (universe-transport [X : U] [p : (= U Word X)] [x : Word])
+  : X (J p (Y q Y) x))
+```
+
+没有函数外延性、命题外延性、证明无关性、UIP、等式反射或隐式 η。
+不能把已证明的数学同构直接用作类型转换。
+
+## 5. 结构性依赖 Record 与模式
+
+```racket
+#lang pre-pie
+(record marked
+  ([A : U] [x : A] [proof : (= A x x)])
+  #:type-name Marked)
+
+(define (certificate [p : Marked])
+  : (= (marked-A p) (marked-x p) (marked-x p))
+  (match p [(marked A x proof) proof]))
+
+(define (make [w : Word]) : Marked
+  (marked Word w (refl Word w)))
+
+(record empty () #:type-name Empty)
+(: empty-example Empty)
+(define empty-example empty)
+
+(record one ([x : Word]) #:type-name One)
+(define (get-one [p : One]) : Word (one-x p))
+```
+
+- 构造器名 marked 与类型名 Marked 必须明确、不同，同一命名空间，
+  自动产生普通透明访问器 marked-A、marked-x、marked-proof。
+  非空构造与访问器可作为一等函数和部分应用；零字段构造是 Null 的值。
+- 结构类型是 `(Σ ([A : U] [x : A] [proof : (= A x x)]) Null)`。
+  后续字段类型引用前面字段，0/1/n 字段共享同一 Null-tail 原理。
+- 字段标签和结构 schema 不赋予名义身份：按对应绑定、顺序和类型
+  定义相等判断结构可转换性，不按标签判断。Marked 是大类型，不是 U
+  的居民。schema 是本模块语法抽象，可导出普通构造/访问器，
+  但不能直接导出 schema 本身。名义 Struct 留待研究。
+
+| 支持写法 | 当前限制 |
+|---|---|
+| `(match p [(marked A x pr) body])` | 单个不可失败、标识符字段模式，可用 `_` 通配符 |
+| `(match p : R [(marked A x pr) body])` | 显式结果类型 |
+| `(match p #:motive (z C) [(marked A x pr) body])` | 显式依赖 motive |
+| `(match-define (list x y) p)` | 局部只能在最终表达式前；首层在给定可见签名时可自动补目标 |
+| `(match-define (list x y) p : R)` | 局部显式目标类型的补救 |
+| 顶层 `(match-define (marked A x pr) p)` | 检查整个对象并生成普通投影绑定；不揭开 opaque |
+| 顶层 `(match-define (list x y) (ann p (List A B)))` | 非空 List 模式需要显式 scrutinee 形状 |
+
+List 模式要求精确长度和正确 Null 尾端。多个局部 match-define
+的后续层可能要显式写结果和可见 List 类型。当前不会一般性猜测依赖
+motive，没有字面量、多分支、可失败或任意嵌套模式，没有通用 let、
+begin、局部定义块或递归。细节见[教程](tutorial-zh/README.md)。
+
+兼容入口仍有 `(Record Marked)`、`(make-record Marked ...)`、
+`(make-record/named Marked [field value] ...)`、
+`(get Marked p field)` 与
+`(with-record Marked p ([field binder] ...) : R body)`。
+它们使用当前 Null-tail schema，而不是旧研究原型的末字段终点；
+优先选普通构造器、访问器和 match。旧 split-record 被明确拒绝，
+不属于当前有效接口。
+
+## 6. 原生模块与卫生宏
+
+```racket
+#lang pre-pie
+(require (rename-in pre-pie/math [sym reverse-proof]))
+(imports reverse-proof)
+
+(define-syntax-rule (retain result unused)
+  ((ann (lambda (x) result) (-> Word Word)) unused))
+
+(define (back [a : Word] [b : Word] [p : (= Word a b)])
+  : (= Word b a)
+  (reverse-proof Word a b p))
+(define (keep [x : Word] [y : Word]) : Word (retain x y))
+(define (keep-law [x : Word] [y : Word]) : (= Word (keep x y) x)
+  (refl Word x))
+```
+
+跨模块的 [provider](tutorial-zh/examples/05-provider.rkt)、
+[facade](tutorial-zh/examples/05-facade.rkt)、
+[client](tutorial-zh/examples/05-client.rkt)。
+
+- Racket 的 require/provide 管理原生绑定，rename-in、rename-out、
+  prefix-in、only-in、all-from-out、submod、file 等导入/导出规格可用。
+  imports 注册允许进入数学语言的已检查来源。
+- define-syntax-rule 与表达式位置的卫生 transformer 结果进入数学检查；
+  不是任意顶层宏、任意 phase 扩展或宿主 Racket 代码沙箱。
+- 重命名、重导出传递同一已检查 descriptor，而不按打印名合并不同身份。
+- 透明定义可展开；不透明定义先检查正文再隐藏正文，
+  客户端只能使用其类型与导出的数学接口。相同内部表示不使
+  不同不透明身份定义相等。
+- 当前不是通用模块签名/实例化、第一类模块、普遍生成式抽象体系、
+  跨机器持久认证。宏及宿主属性不能替代可信检查；正常 imports 只接受已检查的数学 descriptor，不承诺任意宿主程序的安全边界或沙箱。
+
+## 7. 普通数学库：全部公开数学函数
+
+库不是额外公理，可用 `(require pre-pie/math)` 聚合或逐模块引用，
+再以 imports 指明函数。源码链接也是精确类型与证明定义；
+这些函数的类型参数 A、B、C 之类是小类型。
+
+| 模块 | 名称与职责 |
+|---|---|
+| [pre-pie/math/identity](../math/identity.rkt) | transport、sym、trans、cong、dependent-cong |
+| [pre-pie/math/unit](../math/unit.rkt) | unit-elim、unit-contract、透明别名 null-contract |
+| [pre-pie/math/products](../math/products.rkt) | pair-swap、pair-swap-involutive |
+| 同上 | pair-assoc-left、pair-assoc-right、pair-assoc-left-right、pair-assoc-right-left |
+| 同上 | pair-unit-left-intro、pair-unit-left-elim、pair-unit-left-intro-elim、pair-unit-left-elim-intro |
+| 同上 | pair-unit-right-intro、pair-unit-right-elim、pair-unit-right-intro-elim、pair-unit-right-elim-intro |
+
+assoc 的 left/right 以输出括号方向为准；其复合往返律与 swap 对合律
+是逐点 Id 证明，不隐含函数相等公理；左右单位映射的往返律也是逐点
+命题相等。unit-elim 接受小类型值 motive，大目标可直接写 split/J。
+完整实际库调用见 [06-math-library](tutorial-zh/examples/06-math-library.rkt)。
+ctp [具体非平凡单对象范畴](tutorial-zh/examples/ctp/endomorphisms.rkt)
+及其[客户端](tutorial-zh/examples/ctp/client.rkt) 是表达能力验收；
+不是通用数学库公开的 Category/Functor API，也不是完整 ctp 移植。
+
+## 8. 核心原语与派生语法的分界
+
+| 基础构造 | 核心规则 |
+|---|---|
+| U、Word | U 在元层 large 形成；Word : U |
+| 局部变量、已检查全局常量 | 依据有序上下文与绑定身份 |
+| Pi、lambda、一元 application | 依赖函数形成、引入、消去及 λ β |
+| Sigma、pack、split | 依赖对形成、引入、消去及 split β |
+| Id、私有 refl introduction、based J | 内涵身份形成、引入、消去及 J β |
+| 有序透明/不透明定义 | 透明常量 δ；不透明常量中立 |
+| 作用域、代换、转型 | α、捕获避免代换、兼容 β/δ；没有任意重写公理 |
+
+Global、de Bruijn Var、作用域证据与签名句柄是实现表示，不是用户侧
+可调用的原语；ann 是源检查标注，擦除后不改变数学项；
+define、define-opaque 是声明规则，不是额外运行期计算原语。
+箭头、自动柯里化、Pair/Pairof、cons、car/cdr、公开 refl、Null/null、
+List/list、Record、match、内联标注及普通数学库均建立在这些规则上，
+不增加可信数学假设。独立 Checked Core 也不扩大数学核心。
+
+查看数学规范 [core](../spec/core.md)、[Σ](../spec/sigma.md)、
+[Id/J](../spec/identity.md) 及其中所链接的纸面元理论。
+它们不是机器形式化验证整个程序检查器；有限差分和回归验收只说明已测输入。
+
+## 9. 有限支持、未实现与错误含义
+
+| 当前状态 | 范围 |
+|---|---|
+| 已实现 | 一宇宙带外部大小判断的 Π、Σ、Id；透明与不透明非递归定义；上述派生语法、数学库；真实源检查、可选独立重检 |
+| 有限支持 | 源语法的局部标注/综合；卫生宏及原生模块绑定；有限依赖记录和不可失败匹配；局部 schema；固定预算正规化 |
+| 有明确反例 | U : U；裸 cons 综合；用 refl 证明任意相等；揭开 opaque；把 Null 或积的同构当作判断 η；未给 #:type-name；错误 List 尾端 |
+| 未实现/研究 | 普遍 typeof、一等通用 cons、裸顶层 `(define v (ann e T))`、一般 motive 推断、名义 Struct、通用模块签名、宇宙层级、命题截断、Refine/Coarsen、一般隐式转换、任意长度归纳 List、一般递归、线性资源与 PreRacket/Storage、运行期后端 |
+
+错误例子见[20 个实际负例](tutorial-zh/examples/negative/)。
+源码拒绝、独立重检差异、预算耗尽是不同情况；预算未得到判断，
+不等于类型错误。具体后续研究见[当前路线](research-roadmap.md)。

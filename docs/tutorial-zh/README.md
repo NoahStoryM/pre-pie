@@ -1,14 +1,14 @@
 # Pre-Pie 入门：用 Base 写数学程序
 
-面向熟悉 Racket / Typed Racket 的程序员。学习重点是**普通定义、类型依赖、证明和派生语法**，而不是实现细节。本教程使用阶段一正式 collection 的迁移候选，保留 [#61 的隔离 Base 原型](https://github.com/NoahStoryM/pre-pie/pull/61) 的数学语义与 [研究汇流基线](https://github.com/NoahStoryM/pre-pie/tree/0b2051ecc0fd0459f1b114385de3bb2db1c1031e/docs/tutorial-zh-base-candidate) 的已验收内容，并新增普通数学库。它承接 [#45 的冻结中文教程（旧版，完整历史）](https://github.com/NoahStoryM/pre-pie/tree/0ee1e3ae10d9acd60398ae2879a82ba3aee09486/docs/tutorial-zh)。**本分支只是待审阅的迁移候选，不是正式发布版。**
+面向熟悉 Racket / Typed Racket 的程序员。学习重点是**普通定义、类型依赖、证明和派生语法**，而不是实现细节。本教程使用已合入 master 的阶段一正式 collection，保留 [#61 的隔离 Base 原型](https://github.com/NoahStoryM/pre-pie/pull/61) 的数学语义与 [研究汇流基线](https://github.com/NoahStoryM/pre-pie/tree/0b2051ecc0fd0459f1b114385de3bb2db1c1031e/docs/tutorial-zh-base-candidate) 的已验收内容，并新增普通数学库。它承接 [#45 的冻结中文教程（旧版，完整历史）](https://github.com/NoahStoryM/pre-pie/tree/0ee1e3ae10d9acd60398ae2879a82ba3aee09486/docs/tutorial-zh)。**这是已合入 master 的阶段一正式开发基线，尚未发布版本。**
 
 ## 0. 运行和阅读方式
 
-在迁移候选仓库根目录准备 Racket CS 9.3（full distribution）。如果希望在自己账户中安装这个候选 collection，可链接当前 checkout：
+在仓库根目录准备 Racket CS 9.3（full distribution）。如果希望在自己账户中安装这个 collection，可链接当前 checkout：
 
 ```sh
 racket --version
-raco pkg install --link --name pre-pie .
+raco pkg install --link --name pre-pie "$PWD"
 racket docs/tutorial-zh/examples/01-functions.rkt
 ```
 
@@ -33,7 +33,7 @@ python3 docs/tutorial-zh/run.py
 python3 docs/tutorial-zh/run.py --recheck
 ```
 
-第二条通过同一候选的真实 Base 和 Checked Core 独立重检；默认运行也必须通过原始源检查。独立重检是明确的第二关，不是替代源检查。可用 `PREPIE_VERIFY_SOURCE=1 racket ...` 对单个程序启用。旧 `.pp` 入口仍可用 `racket main.rkt examples/four.pp` 观察类型与正规形，但它没有本教程的 Base 表层语法，两者不应混用。
+第二条通过同一正式 collection 的真实 Base 和 Checked Core 独立重检；默认运行也必须通过原始源检查。独立重检是明确的第二关，不是替代源检查。可用 `PREPIE_VERIFY_SOURCE=1 racket ...` 对单个程序启用。旧 `.pp` 入口仍可用 `racket main.rkt examples/four.pp` 观察类型与正规形，但它没有本教程的 Base 表层语法，两者不应混用。
 
 ## 1. 函数，以及作为小类型的类型参数
 
@@ -54,7 +54,7 @@ python3 docs/tutorial-zh/run.py --recheck
 
 `A : U` 表示 A 是一个小类型，后一个参数 x 的类型依赖 A。`(id Word)` 部分应用后是 Word → Word 的函数。这里 `Word` 是抽象的小类型，而不是整数常量。没有现成的 Word 数值、算术或机器地址操作可用。
 
-两种函数标注风格相同：独立 `:` 与内联的 Typed Racket 风格都展开到带类型的 λ；实验另做了 scoped core 的精确相等对照。`ann` 是**表达式**类型标注，例如 `(ann (lambda (x) x) (-> Word Word))`，但当前原型顶层仍要求独立签名或内联函数标注；裸 `(define v (ann e T))` 暂时不作为第三种独立声明形式（见反例 16）。
+两种函数标注风格相同：独立 `:` 与内联的 Typed Racket 风格都展开到带类型的 λ；实验另做了 scoped core 的精确相等对照。`ann` 是**表达式**类型标注，例如 `(ann (lambda (x) x) (-> Word Word))`，但当前表层顶层仍要求独立签名或内联函数标注；裸 `(define v (ann e T))` 暂时不作为第三种独立声明形式（见反例 16）。
 
 `(-> A B C)` 是非依赖函数类型，等于 A → (B → C)；`(f a b)` 依次应用。类型构造也可用普通函数表示，例如（完整文件内的片段）：
 
@@ -175,11 +175,11 @@ Racket 的 `require/provide` 管理原生绑定；`imports` 指明允许进入�
 (match-define (marked token-A token-x token-proof) token)
 ```
 
-顶层 match-define 先检查隐藏的整个值，再定义透明投影绑定。即使正文是 Word→Word，客户端仍只能使用抽象的 token-A、token-x 和已检查的 token-proof，不能擅自揭开 token。文件另有真实 Racket 卫生宏 `retain`，证明它不会捕获调用者变量。宏产生的数学项仍要通过同一可信检查。当前实验不是通用模块签名、名义 Struct、生成式抽象类型或宿主代码沙箱。
+顶层 match-define 先检查隐藏的整个值，再定义透明投影绑定。即使内部字段类型是 Word→Word、字段值是恒等函数，客户端仍只能使用抽象的 token-A、token-x 和已检查的 token-proof，不能擅自揭开 token。文件另有真实 Racket 卫生宏 `retain`，证明它不会捕获调用者变量。宏产生的数学项仍要通过同一可信检查。当前实现不是通用模块签名、名义 Struct、生成式抽象类型或宿主代码沙箱。
 
 ## 6. 直接导入普通数学库
 
-完整文件：[06-math-library.rkt](examples/06-math-library.rkt)。在前面自己推导相等运算的基础上，可以使用候选库中的透明普通函数，而不必重复写 J：
+完整文件：[06-math-library.rkt](examples/06-math-library.rkt)。在前面自己推导相等运算的基础上，可以使用数学库中的透明普通函数，而不必重复写 J：
 
 ```racket
 #lang pre-pie
@@ -235,14 +235,14 @@ Racket 的 `require/provide` 管理原生绑定；`imports` 指明允许进入�
 
 ### 从旧教程迁移（#45 保持历史不变）
 
-| 冻结旧教程 | 本候选教程 |
+| 冻结旧教程 | 本教程 |
 | --- | --- |
 | `pack` | 首选 `cons`（旧别名仍可用） |
 | `Id` | 首选 `=`（同数学形成规则） |
 | `(record Typed ...)` 与 `(Record Typed)` | `(record typed ... #:type-name Typed)` 与类型位置 Typed |
 | `make-record/get/split-record` | 普通构造器/访问器，首选 match 或 match-define |
 | 最后一字段直接终止 | 每字段为 Σ head，固定 Null 尾端；这是表示差异，不是判断相等 |
-| 旧表层拒绝空 Sigma/空 record | 本候选空 Σ 折叠；空记录对应 Null |
+| 旧表层拒绝空 Sigma/空 record | 当前空 Σ 折叠；空记录对应 Null |
 | 独立签名为主 | 亦可内联 Typed Racket 风格函数标注 |
 
-旧 #45 所用 collection、语法及验收记录依旧可独立取用；本教程没有覆盖或删除它。术语上，当前 Base 是正式 collection 的迁移候选，尚未发布；通用演绎、Refine/Coarsen、完整宇宙层级、线性资源、Storage 与运行后端都**未因此加入**。更深入可读 [历史原型说明](https://github.com/NoahStoryM/pre-pie/blob/0b2051ecc0fd0459f1b114385de3bb2db1c1031e/research/experiments/base-surface-next/README.md) 和 [冻结核心规范](../../spec/core.md)。
+旧 #45 所用 collection、语法及验收记录依旧可独立取用；本教程没有覆盖或删除它。术语上，当前 Base 已随阶段一迁移合入 master，尚未发布版本；一般类型/依赖 motive 推断、Refine/Coarsen、完整宇宙层级、线性资源、Storage 与运行后端都**未因此加入**。更深入可读 [历史原型说明](https://github.com/NoahStoryM/pre-pie/blob/0b2051ecc0fd0459f1b114385de3bb2db1c1031e/research/experiments/base-surface-next/README.md) 和 [冻结核心规范](../../spec/core.md)。
