@@ -1,0 +1,59 @@
+Racket CS 9.3, frozen master 397a83b9 (stock private core/check/normalize);
+surface copied from #56 HEAD 1bf0d5d2. Independent ordinary-source
+rechecker: #55 HEAD 03cf0e08, unchanged verifier from #53.
+The following actual runner output is for the first 20 modules. Subsequent
+large-auto.rkt was independently rechecked as shown immediately below.
+quickstart.rkt: stock/export pass (16 declarations); independent signature pass; PASS 16 declarations stock=0.296875 ms export=0.623046875 ms recheck=0.405517578125 ms traversal=2638
+PASS quickstart.rkt 3.389s
+laws.rkt: stock/export pass (22 declarations); independent signature pass; PASS 22 declarations stock=0.47216796875 ms export=0.864990234375 ms recheck=0.3310546875 ms traversal=2392
+PASS laws.rkt 3.317s
+hygiene.rkt: stock/export pass (16 declarations); independent signature pass; PASS 16 declarations stock=0.768798828125 ms export=4.530517578125 ms recheck=1.572021484375 ms traversal=10773
+PASS hygiene.rkt 3.272s
+independent.rkt: stock/export pass (15 declarations); independent signature pass; PASS 15 declarations stock=0.436767578125 ms export=1.880126953125 ms recheck=1.38916015625 ms traversal=4860
+PASS independent.rkt 3.393s
+modules/client.rkt: stock/export pass (10 declarations); independent signature pass; PASS 10 declarations stock=0.196044921875 ms export=0.340576171875 ms recheck=0.212158203125 ms traversal=517
+PASS modules/client.rkt 3.960s
+ctp/endomorphisms.rkt: stock/export pass (41 declarations); independent signature pass; PASS 41 declarations stock=13.0107421875 ms export=39.86865234375 ms recheck=17.106689453125 ms traversal=112768
+PASS ctp/endomorphisms.rkt 4.038s
+ctp/client.rkt: stock/export pass (42 declarations); independent signature pass; PASS 42 declarations stock=11.14306640625 ms export=35.638427734375 ms recheck=26.1669921875 ms traversal=113060
+PASS ctp/client.rkt 4.188s
+PASS negative/constructor-arity.rkt 1.811s [constructor arity]
+PASS negative/duplicate-field.rkt 1.327s [missing, unknown, or duplicate pattern field]
+PASS negative/missing-field.rkt 1.575s [missing, unknown, or duplicate pattern field]
+PASS negative/eta.rkt 1.611s [type mismatch]
+PASS negative/large-record.rkt 1.237s [large type is not an inhabitant of U]
+PASS negative/not-defeq.rkt 1.779s [type mismatch]
+PASS negative/opaque-eta.rkt 1.297s [type mismatch]
+PASS negative/wrong-field.rkt 1.355s [type mismatch]
+PASS negative/wrong-order-dependency.rkt 1.837s [unbound mathematical name]
+PASS negative/schema-export.rkt 1.721s [provided identifier is not defined or required]
+PASS negative/dependent-large-wrong.rkt 1.170s [type mismatch]
+PASS negative/zero-dependent-wrong.rkt 1.638s [type mismatch]
+PASS negative/missing-expected.rkt 1.611s [expected result not syntactically available]
+20 module-instantiation tests passed; positive serialized closures independently rechecked
+
+Additional final fixture (separate module run and independent replay EXIT0):
+large-auto.rkt: stock/export pass (5 declarations); independent signature pass;
+PASS 5 declarations stock=0.545654296875 ms export=1.584228515625 ms
+recheck=1.13232421875 ms traversal=5806
+
+Final suite: 21 modules (8 positive and 13 negative), all actual checked
+instantiation with independent replay of the eight positive serialized
+closures, 167 checked declarations including repeated imported closures.
+The full #55 verifier was invoked in aggregate mode; comparison of stock
+and producer erasures remains exact across ordered declarations.
+Independent mathematical/surface reviewer re-ran all 20 original module
+cases, including the reviewer-provided dependent-large and empty-dependent
+counterexamples; all expected results matched. Independently checked List
+helper renaming, local Null/null shadowing, invalid tuple length and
+large List formation. No blanket completeness claim.
+
+Same-source original ctp profile, unchanged legacy and new mathematical rules;
+trace hook only in disposable legacy copy. Threshold verified at n-1/n:
+last-field 17321 trace bytes
+Null-tail 18033 trace bytes
+last-field.pp declarations 37 ticks 30900 CPU 10ms wall 10ms GC 0ms
+Null-tail.pp declarations 39 ticks 31325 CPU 6ms wall 6ms GC 0ms
+
+
+Stock private files against input: byte-identical.

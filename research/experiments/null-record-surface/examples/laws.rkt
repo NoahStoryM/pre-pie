@@ -1,0 +1,51 @@
+#lang pre-pie
+; Contractibility is propositional, via existing J/split.
+(: null-contract (Pi ([u : Null]) (Id Null null u)))
+(define (null-contract u)
+  (split u (v (Id Null null v))
+    ((f p)
+     (J p (g q (Id Null null (pack g q))) (refl Null null)))))
+(record Marked ([A : U] [x : A] [proof : (Id A x x)]))
+(record Empty ())
+(record One ([x : Word]))
+(record Two ([x : Word] [y : Word]))
+
+; Record expansion is definitionally the telescope ending in Null.
+(: exact-shape (-> (Record Marked)
+                    (Sigma ([T : U] [a : T] [e : (Id T a a)]) Null)))
+(define (exact-shape r) r)
+(: empty-shape (-> (Record Empty) Null))
+(define (empty-shape e) e)
+(: one-shape (-> (Record One) (Pair Word Null)))
+(define (one-shape o) o)
+(: two-shape (-> (Record Two) (Pair Word (Pair Word Null))))
+(define (two-shape o) o)
+
+(: tail (-> (Record One) Word))
+(define (tail p) (with-record One p ([x v]) v))
+(: one-pack (-> Word (Record One)))
+(define (one-pack x) (make-record One x))
+(: down-up (Pi ([x : Word]) (Id Word (tail (one-pack x)) x)))
+(define (down-up x) (refl Word x))
+(: up-down (Pi ([p : (Record One)]) (Id (Record One) (one-pack (tail p)) p)))
+; This needs the propositional contraction of an arbitrary tail.
+; Splitting p into x/u yields a checked equality through J, not eta.
+(define (up-down p)
+  (split p (q (Id (Record One) (one-pack (tail q)) q))
+    ((x u) (J (null-contract u) (v h (Id (Record One) (one-pack x) (pack x v)))
+              (refl (Record One) (one-pack x))))))
+
+(require "list-syntax.rkt")
+(: zero-list (-> (List) Null))
+(define (zero-list x) x)
+(: one-list (-> (List Word) (Pair Word Null)))
+(define (one-list x) x)
+(: list-equation (-> (List Word (-> Word Word)) (Pair Word (Pair (-> Word Word) Null))))
+(define (list-equation x) x)
+(: make-list (-> Word (List Word (-> Word Word))))
+(define (make-list x) (tuple x (lambda (w) w)))
+(: list-beta (Pi ([x : Word]) (Id Word ((car (cdr (make-list x))) (car (make-list x))) x)))
+(define (list-beta x) (refl Word x))
+; Definition-site Null is hygienic even at a mathematical binder named Null.
+(: list-in-scope (Pi ([Null : U] [x : Null]) (List Null)))
+(define (list-in-scope Null x) (tuple x))

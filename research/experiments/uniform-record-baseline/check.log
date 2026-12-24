@@ -1,0 +1,18 @@
+PASS positive singleton.pp accepted
+PASS positive surface.rkt accepted
+PASS old empty Pi [Pi and Sigma need at least one binder]
+PASS old empty Sigma [Pi and Sigma need at least one binder]
+PASS surface zero Sigma [nonempty Sigma required]
+PASS empty record [empty record]
+PASS split one [split-record currently requires two fields]
+PASS split three [split-record currently requires two fields]
+PASS Null not judgmentally singleton [refl requires definitionally equal endpoints]
+PASS Pair vs tail List [type mismatch]
+PASS large dependent list not U [large type is not an inhabitant of U]
+PASS field not forward visible [unbound mathematical name]
+PASS missing named field [missing, unknown, or duplicate named field]
+PASS wrong dependent field [type mismatch]
+PASS opaque distinct type [type mismatch]
+PASS surface large refl [U is a large type, not an inhabitant of U]
+16 baseline entrypoint checks passed
+singleton.pp: stock/export pass (17 declarations); independent signature pass; PASS 17 declarations stock=0.594970703125 ms export=1.458984375 ms recheck=0.706787109375 ms traversal=3226

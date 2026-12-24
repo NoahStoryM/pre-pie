@@ -1,0 +1,31 @@
+#lang pre-pie
+(record Empty ())
+(record Single ([x : Word]))
+(record Marked ([A : U] [x : A] [proof : (Id A x x)]))
+
+(: empty (Record Empty))
+(define empty (make-record Empty))
+(: from-empty (-> (Record Empty) Word Word))
+(define (from-empty e x) (with-record Empty e () x))
+(: one (-> Word (Record Single)))
+(define (one x) (make-record/named Single [x x]))
+(: first (-> (Record Single) Word))
+(define (first p) (with-record Single p ([x v]) v))
+(: first-beta (Pi ([x : Word]) (Id Word (first (one x)) x)))
+(define (first-beta x) (refl Word x))
+
+(: Self (-> (Record Marked) U))
+(define (Self p)
+  (Id (get Marked p A) (get Marked p x) (get Marked p x)))
+(: certificate (Pi ([p : (Record Marked)]) (Self p)))
+(define (certificate p)
+  (with-record Marked p ([proof witness] [A T] [x n]) witness))
+(: example (Pi ([x : Word]) (Id Word x x)))
+(define (example x)
+  (certificate
+    (make-record/named Marked [x x] [A Word] [proof (refl Word x)])))
+
+(: U-test (Sigma () U))
+(define U-test Word)
+(: Zero-pi (Pi () U))
+(define Zero-pi Word)
