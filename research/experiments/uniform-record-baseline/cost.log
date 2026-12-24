@@ -1,0 +1,10 @@
+Word width=1 unit-tail=#f declarations=13 min-stock-ticks=296 proof0-beta=refl
+Word width=1 unit-tail=#t declarations=13 min-stock-ticks=592 proof0-beta=refl
+Word width=2 unit-tail=#f declarations=13 min-stock-ticks=519 proof0-beta=refl
+Word width=2 unit-tail=#t declarations=13 min-stock-ticks=881 proof0-beta=refl
+Word width=4 unit-tail=#f declarations=13 min-stock-ticks=1255 proof0-beta=refl
+Word width=4 unit-tail=#t declarations=13 min-stock-ticks=1753 proof0-beta=refl
+Word width=8 unit-tail=#f declarations=13 min-stock-ticks=3903 proof0-beta=refl
+Word width=8 unit-tail=#t declarations=13 min-stock-ticks=4673 proof0-beta=refl
+dependent 3 fields unit-tail=#f declarations=12 min-stock-ticks=1921 proof0-beta=refl
+dependent 3 fields unit-tail=#t declarations=12 min-stock-ticks=2533 proof0-beta=refl
