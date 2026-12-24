@@ -8,7 +8,9 @@ the [design proposal](https://github.com/NoahStoryM/pre-racket/issues/185#issuec
 and the [core specification](spec/core.md).
 
 The repository now includes an installable Racket collection and
-`#lang pre-pie`. The language is still experimental; no release is implied.
+`#lang pre-pie`. The [merged Base migration #70](https://github.com/NoahStoryM/pre-pie/pull/70)
+([3916adc1](https://github.com/NoahStoryM/pre-pie/tree/3916adc1c7f027d84437109aa04dd3696c3d814a))
+is the current development baseline. The language is still experimental; no release is implied.
 
 ## Getting started
 
@@ -82,7 +84,7 @@ J). Conversion is α and compatible β/δ, including split and J β rules.
 Transparent definitions unfold; opaque definitions expose only their checked
 type and identity. Ascription is a checking aid erased before core reduction.
 
-This unmerged Base migration candidate derives arrows and automatic currying, explicitly typed
+The current Base derives arrows and automatic currying, explicitly typed
 anonymous lambdas, explicitly typed nested function headers, and inline or
 ascribed variable definitions from the same ordinary source
 checking path, Pair/Pairof,
@@ -98,7 +100,7 @@ Racket's native module bindings, import/rename/re-export and hygienic
 `define-syntax-rule` provide the present surface abstraction. The language
 does not yet have a general module-signature calculus, nominal records,
 arbitrary pattern matching or motive inference, recursive lists, general
-implicit conversion, Refine/Coarsen, propositional truncation, or a runtime
+`let` semantics or implicit conversion, Refine/Coarsen, propositional truncation, or a runtime
 backend. The ctp examples are acceptance tests of mathematical expression,
 not a complete category library. PreRacket/Storage, resource semantics and
 cross-language execution remain research directions, not installed features.
