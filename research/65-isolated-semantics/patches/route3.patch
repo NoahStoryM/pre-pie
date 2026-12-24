@@ -1,0 +1,46 @@
+--- a/private/surface.rkt
++++ b/private/surface.rkt
+@@ -342,6 +342,31 @@
+       (unless (and ids (= (length ids) n) (andmap identifier? ids))
+         (raise-syntax-error 'pre-pie "bad binder group" s raw))
+       ids)
++    ;; Research-only direct application: deliberately bounded, no general synthesis.
++    (define (lower-direct operator args)
++      (and (= (length args) 1)
++           (let ([rhs (car args)])
++             (define (emit x T result body)
++               (like s (list 'let (list (like s (list x ': T rhs))) ': result body)))
++             (match (syntax->list operator)
++               [(list op params body)
++                #:when (and (memq (syntax-e op) '(lambda λ))
++                            (let ([ps (syntax->list params)])
++                              (and ps (= (length ps) 1) (identifier? (car ps))))
++                            (ascription-parts body))
++                (define at (cond [(ascription-parts rhs) => cadr]
++                                 [(and (identifier? rhs) (eq? (syntax-e rhs) 'Word))
++                                  (like rhs 'U)]
++                                 [else #f]))
++                (and at (emit (car (syntax->list params)) at
++                              (cadr (ascription-parts body)) body))]
++               [(list op params colon result body)
++                #:when (and #t (memq (syntax-e op) '(lambda λ))
++                            (eq? (syntax-e colon) ':) (typed-group? params)
++                            (= (length (syntax->list params)) 1))
++                (define fld (car (groups params operator)))
++                (emit (car fld) (cadr fld) result body)]
++               [_ #f]))))
+     ;; Elaborate a fixed telescope pattern to nested split with a checked
+     ;; motive, independently of record/List spelling.
+     (define (emit-pattern shape value xs marker result body)
+@@ -577,8 +602,9 @@
+                 (like s (cons op (map go args)))]
+                [(list* (? (lambda (n) (memq n specials))) _)
+                 (raise-syntax-error 'pre-pie "malformed mathematical form" s)]
+-               [_ (if (null? rest) (go op)
+-                      (like s (map go (cons op rest))))])])]
++               [_ (cond [(null? rest) (go op)]
++                        [(lower-direct op rest) => go]
++                        [else (like s (map go (cons op rest)))])])])]
+          [_ (raise-syntax-error 'pre-pie "expected a mathematical expression" s)])])))
+ 
+ (define-syntax (checked-body stx)
