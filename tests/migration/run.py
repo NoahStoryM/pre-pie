@@ -134,6 +134,8 @@ with tempfile.TemporaryDirectory(prefix="pre-pie-migration-") as temp:
         for directory in ("evidence","sharing"):
             run("historical-"+directory,["sh",exp/"checked-core"/directory/"run-regression.sh"],cwd=ref)
     elif args.group=="surface":
+        run("typed-lambda-orthogonality", ["python3",HERE/"typed-lambda/run.py"],
+            env=formal_env,required=("PASS typed lambda:",),timeout=600)
         for file in ("same-source.rkt","client.rkt"):
             label=Path(file).stem
             src=HERE/"fixtures"/file

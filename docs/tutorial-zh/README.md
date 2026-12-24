@@ -54,7 +54,20 @@ python3 docs/tutorial-zh/run.py --recheck
 
 `A : U` 表示 A 是一个小类型，后一个参数 x 的类型依赖 A。`(id Word)` 部分应用后是 Word → Word 的函数。这里 `Word` 是抽象的小类型，而不是整数常量。没有现成的 Word 数值、算术或机器地址操作可用。
 
-两种函数标注风格相同：独立 `:` 与内联的 Typed Racket 风格都展开到带类型的 λ；实验另做了 scoped core 的精确相等对照。`ann` 是**表达式**类型标注，例如 `(ann (lambda (x) x) (-> Word Word))`，但当前表层顶层仍要求独立签名或内联函数标注；裸 `(define v (ann e T))` 暂时不作为第三种独立声明形式（见反例 16）。
+显式类型写法共享同一个带类型的定义：独立签名、内联具名函数、带类型的匿名 λ，以及表达式标注 ann。下面是 [完整实际示例](examples/07-typed-lambda.rkt) 的片段：
+
+```racket
+(define (id1 [A : U] [x : A]) : A x)
+(define id2 (λ ([A : U] [x : A]) : A x))
+(define id3 (ann (λ (A x) x) (Π ([A : U] [x : A]) A)))
+(: id4 (Π ([A : U] [x : A]) A))
+(define id4 (lambda (A x) x))
+(define id5 : (Π ([A : U] [x : A]) A) (λ (A x) x))
+(define ((id6 [A : U]) [x : A]) : A x)
+```
+
+带类型的匿名 λ（λ 或 lambda）派生为 `(ann (λ (A x) x) (Π ([A : U] [x : A]) A))`，因此也可直接作为表达式，例如 `((λ ([x : Word]) : Word x) w)`（w : Word）。顶层 `(define v : T e)`、直接显式 `(define v (ann e T))` 与 `(: v T)` 后接 `(define v e)` 检查同一个 e 和 T；若独立签名后的 RHS 本身是 ann 或带类型 λ，则内外两个标注都检查，不丢掉错误断言；不要重复书写独立签名与内联变量或具名函数签名。仍不支持无标注的普通顶层综合或从任意宏产生的 RHS 自动建立定义（见反例 16）。嵌套显式具名函数头从内到外保留每组绑定：
+`(define ((id [A : U]) [x : A]) : A x)` 表示先抽象 A，再抽象 x。分组不是固定运行期元数；组内不能重名，跨组允许词法遮蔽；空组同样折叠。当前仅新增显式带类型的递归函数头，不支持普通未标注嵌套头。
 
 `(-> A B C)` 是非依赖函数类型，等于 A → (B → C)；`(f a b)` 依次应用。类型构造也可用普通函数表示，例如（完整文件内的片段）：
 
@@ -136,7 +149,7 @@ python3 docs/tutorial-zh/run.py --recheck
     [(marked A x proof) proof]))
 ```
 
-这里 `mark-word` 是文件中已定义的部分应用。List 模式若看不见 `List ...` 形状，可给 scrutinee 写 `ann`。多个局部 match-define 的后续层可能还需普通 `: Result` 和可见 List 类型。当前不承诺通用 motive 推断。
+这里 `mark-word` 是文件中已定义的部分应用。List 模式若看不见 `List ...` 形状，可给 scrutinee 写 `ann`。多个局部 match-define 的后续层可能还需普通 `: Result` 和可见 List 类型。跨 λ 组若发生名称遮蔽，不能安全借用外层原始 List 类型时也会保守拒绝，请换名或显式给出正确类型。当前不承诺通用 motive 推断。
 
 ## 4. 相等证明：refl 不会替你猜定理
 
@@ -228,7 +241,7 @@ Racket 的 `require/provide` 管理原生绑定；`imports` 指明允许进入�
 | 02、03、05、06、07 | 不能凭 refl 证明任意等式、使用私有证明入口、揭开 opaque 或假设 η |
 | 08、09、10 | 零元 λ 不是 thunk，cons 必须有预期类型，List 模式不能忽略错误尾端 |
 | 12、13 | type-name 必须明确，依赖字段证据必须符合类型 |
-| 14、15、16、17 | 当前表层限制：一般 motive 推断、schema 导出、裸 ann 顶层定义、名义 Struct |
+| 14、15、16、17 | 当前表层限制：一般 motive 推断、schema 导出、无显式标注的顶层定义、名义 Struct |
 | 18、19、20 | Null 收缩不是判断 η；普通小类型库不接受大载体；积的同构不是类型定义相等 |
 
 检查器报错位置仍关联源码；内部规范名可能出现在诊断。**预算耗尽表示没有得到判断，不是数学反例。** 教程 runner 不把预算耗尽当作预期类型拒绝。
@@ -243,6 +256,6 @@ Racket 的 `require/provide` 管理原生绑定；`imports` 指明允许进入�
 | `make-record/get/split-record` | 普通构造器/访问器，首选 match 或 match-define |
 | 最后一字段直接终止 | 每字段为 Σ head，固定 Null 尾端；这是表示差异，不是判断相等 |
 | 旧表层拒绝空 Sigma/空 record | 当前空 Σ 折叠；空记录对应 Null |
-| 独立签名为主 | 亦可内联 Typed Racket 风格函数标注 |
+| 独立签名为主 | 亦可内联具名/匿名 λ 及显式 ann 定义 |
 
 旧 #45 所用 collection、语法及验收记录依旧可独立取用；本教程没有覆盖或删除它。术语上，当前 Base 已随阶段一迁移合入 master，尚未发布版本；一般类型/依赖 motive 推断、Refine/Coarsen、完整宇宙层级、线性资源、Storage 与运行后端都**未因此加入**。更深入可读 [历史原型说明](https://github.com/NoahStoryM/pre-pie/blob/0b2051ecc0fd0459f1b114385de3bb2db1c1031e/research/experiments/base-surface-next/README.md) 和 [冻结核心规范](../../spec/core.md)。

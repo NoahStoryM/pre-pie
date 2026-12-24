@@ -1,7 +1,7 @@
 # Pre-Pie 用户侧语言参考
 
-本文记录 master 在 [第一阶段正式迁移 #64](https://github.com/NoahStoryM/pre-pie/pull/64)
-之后的受检用户语言（合并基线 `ee943e7c`）。不是发布说明，也不将 research
+本文记录 [第一阶段正式迁移 #64](https://github.com/NoahStoryM/pre-pie/pull/64)
+之后的受检用户语言及 #65 带类型 λ 候选（基线 `2529ea51`）。不是发布说明，也不将 research
 目录中的候选方案视为已公开功能。请先读
 [渐进中文教程](tutorial-zh/README.md)，再用本文查阅语法、类型与边界。
 
@@ -43,26 +43,31 @@ python3 docs/tutorial-zh/run.py --recheck
 | `(: name T)` 后接 `(define name e)` | 非递归透明定义，必须相邻 |
 | `(: f T)` 后接 `(define (f x ...) e)` | 函数形式定义，降为 λ |
 | `(define (f [x : A] ...) : R e)` | 同上，内联依赖签名；更早参数可用于后续参数类型和结果类型 |
-| `define-opaque` | 同样两种签名/定义方式，正文检查后不参与 δ 展开（同模块与跨模块均然） |
+| `(define v : T e)` / `(define v (ann e T))` | 显式带类型定义，等价于独立签名与普通定义 |
+| `(define ((f [x : A]) [y : B]) : R e)` | 递归显式具名头，从内到外嵌套 Π/λ 组 |
+| `(define v (λ ([x : A] ...) : R e))` | 显式带类型的匿名函数定义；同内联具名函数 |
+| `define-opaque` | 同样的显式签名/定义形式，正文检查后不参与 δ 展开（同模块与跨模块均然） |
 | `(ann e A)` | 表达式标注，检查 e : A，供综合；不是新核心节点 |
 | `(Π ([x : A] ...) R)` / `Pi` | 依赖函数类型，向右嵌套 |
 | `(→ A B ... R)` / `->` | 非依赖 Π，向右嵌套 |
 | `(λ (x ...) e)` / `lambda` | 函数抽象，依预期 Π 检查 |
+| `(λ ([x : A] ...) : R e)` / `lambda` | 显式依赖签名，派生为 `(ann (λ (x ...) e) (Π ([x : A] ...) R))` |
 | `(f a b ...)` | 左结合的一元应用；允许部分应用 |
 
 默认项按声明顺序可见，不能前向引用或递归引用。绑定具有词法作用域；
 内层变量可以遮蔽普通外围名称及 Null/null/refl/List 等标准绑定；卫生宏仍引用定义处的绑定。固定核心关键字不能作为数学绑定重用，标准绑定的名称在顶层命名空间保留。
 同一 binder list 不允许重复名称。匿名 λ 不凭自身综合类型，常用
-ann 补足应用的函数头类型。没有一般类型推断或隐式参数搜索。
+ann 补足应用的函数头类型。没有一般类型推断或隐式参数搜索。内联变量标注、直接可见的 RHS 显式 ann 或带类型 λ 可建立顶层定义，原类型与正文均通过原始源检查。已有独立签名时保留 RHS 标注并检查两个断言；不要同时重复独立签名与内联具名/变量签名。宏展开后才出现的显式标注不能自动建立顶层定义，可先写独立签名。递归头目前只支持显式带类型的组；内层头的参数组先进入作用域，外层组的参数类型可引用之前组及本组前序字段。不同组可以词法遮蔽同名绑定，同组仍禁止重复；空组折叠，不展平成一组以改变遮蔽。
 
 ```racket
 #lang pre-pie
 (: id (Pi ([A : U] [x : A]) A))
 (define (id A x) x)
 
-(define (same-id [A : U] [x : A]) : A x)
-(: word-id (-> Word Word))
-(define word-id (id Word))
+(define same-id (λ ([A : U] [x : A]) : A x))
+(define ((id-curried [A : U]) [x : A]) : A x)
+(define id-ascribed : (Π ([A : U] [x : A]) A) (λ (A x) x))
+(define word-id (ann (id Word) (-> Word Word)))
 
 (define (law [x : Word]) : (= Word (word-id x) (same-id Word x))
   (refl Word x))
@@ -80,6 +85,7 @@ Base 的**零元柯里化**是语法空折叠，不是运行期调用或者 thun
 | `(Π () R)`、`(→ R)` | `R` |
 | `(Σ () R)` | `R` |
 | `(λ () e)` | `e` |
+| `(λ () : R e)` | `(ann e R)`，显式类型仍须检查 |
 | `(f)` | `f` |
 | `(define (f) body)`（有适当签名） | `(define f body)` |
 
@@ -216,7 +222,7 @@ J 的 y、q 只绑定在 C 中，k 在原上下文中检查；对实际反身证
 | 顶层 `(match-define (marked A x pr) p)` | 检查整个对象并生成普通投影绑定；不揭开 opaque |
 | 顶层 `(match-define (list x y) (ann p (List A B)))` | 非空 List 模式需要显式 scrutinee 形状 |
 
-List 模式要求精确长度和正确 Null 尾端。多个局部 match-define
+List 模式要求精确长度和正确 Null 尾端。可见 List 类型的自动借用不会越过遮蔽其名称或类型中名称的新 λ 绑定组；此时需要正确的显式标注或避免该遮蔽。多个局部 match-define
 的后续层可能要显式写结果和可见 List 类型。当前不会一般性猜测依赖
 motive，没有字面量、多分支、可失败或任意嵌套模式，没有通用 let、
 begin、局部定义块或递归。细节见[教程](tutorial-zh/README.md)。
@@ -302,7 +308,7 @@ Global、de Bruijn Var、作用域证据与签名句柄是实现表示，不是�
 可调用的原语；ann 是源检查标注，擦除后不改变数学项；
 define、define-opaque 是声明规则，不是额外运行期计算原语。
 箭头、自动柯里化、Pair/Pairof、cons、car/cdr、公开 refl、Null/null、
-List/list、Record、match、内联标注及普通数学库均建立在这些规则上，
+List/list、Record、match、具名/匿名显式 λ、递归显式函数头、内联变量/ann 定义及普通数学库均建立在这些规则上，
 不增加可信数学假设。独立 Checked Core 也不扩大数学核心。
 
 查看数学规范 [core](../spec/core.md)、[Σ](../spec/sigma.md)、
@@ -316,7 +322,7 @@ List/list、Record、match、内联标注及普通数学库均建立在这些规
 | 已实现 | 一宇宙带外部大小判断的 Π、Σ、Id；透明与不透明非递归定义；上述派生语法、数学库；真实源检查、可选独立重检 |
 | 有限支持 | 源语法的局部标注/综合；卫生宏及原生模块绑定；有限依赖记录和不可失败匹配；局部 schema；固定预算正规化 |
 | 有明确反例 | U : U；裸 cons 综合；用 refl 证明任意相等；揭开 opaque；把 Null 或积的同构当作判断 η；未给 #:type-name；错误 List 尾端 |
-| 未实现/研究 | 普遍 typeof、一等通用 cons、裸顶层 `(define v (ann e T))`、一般 motive 推断、名义 Struct、通用模块签名、宇宙层级、命题截断、Refine/Coarsen、一般隐式转换、任意长度归纳 List、一般递归、线性资源与 PreRacket/Storage、运行期后端 |
+| 未实现/研究 | 普遍 typeof、一等通用 cons、无显式标注的顶层定义、一般 motive 推断、名义 Struct、通用模块签名、宇宙层级、命题截断、Refine/Coarsen、一般隐式转换、任意长度归纳 List、一般递归、线性资源与 PreRacket/Storage、运行期后端 |
 
 错误例子见[20 个实际负例](tutorial-zh/examples/negative/)。
 源码拒绝、独立重检差异、预算耗尽是不同情况；预算未得到判断，

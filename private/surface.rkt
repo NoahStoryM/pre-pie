@@ -165,21 +165,69 @@
               #:when (and (eq? (syntax-e op) 'match-define) (eq? (syntax-e colon) ':))
               (like at (list 'match value ': result (list pat (sequence-body (cdr forms) at))))]
              [_ (raise-syntax-error 'pre-pie "only leading match-define forms and one result are supported" at (car forms))])]))
-  ;; Normalize annotated function headers and Typed-Racket-style inline
-  ;; annotations to precisely the same pair of declarations.
-  (define (lower-top f)
+  ;; Every explicitly typed lambda becomes the ordinary source ascription
+  ;; of an untyped lambda. Its telescope is shared *as syntax*: during
+  ;; compilation the Pi and lambda binders acquire independent fresh
+  ;; identities, with the same lexical origins and the same scopes.
+  (define (typed-abstraction-ascription where gs result bodies)
+    ;; Preserve each separate group and its lexical scopes. Flattening
+    ;; nested heads would reject a legitimate shadow or change which
+    ;; earlier binder a domain refers to.
+    (define-values (untyped type)
+      (for/fold ([e (sequence-body bodies where)] [t result])
+                ([g (in-list (reverse gs))])
+        (define fields (groups g where))
+        (values (like where (list 'lambda (map car fields) e))
+                (like where (list 'Pi g t)))))
+    (like where (list 'ann untyped type)))
+  (define (typed-lambda-ascription expr)
+    (match (syntax->list expr)
+      [(list op gs colon result bodies ...)
+       #:when (and (memq (syntax-e op) '(lambda λ))
+                   (eq? (syntax-e colon) ':))
+       (typed-abstraction-ascription expr (list gs) result bodies)]
+      [_ #f]))
+  ;; Recursively decompose only explicitly typed function headers. The
+  ;; innermost named head contributes the first parameter group.
+  (define (typed-head header at)
+    (match (syntax->list header)
+      [(cons (? identifier? name) fields)
+       (values name (list (like header fields)))]
+      [(cons inner fields)
+       (define-values (name gs) (typed-head inner at))
+       (values name (append gs (list (like header fields))))]
+      [_ (raise-syntax-error 'pre-pie "expected annotated function header" at header)]))
+  (define (ascription-parts expr)
+    (match (syntax->list expr)
+      [(list op e t) #:when (eq? (syntax-e op) 'ann) (list e t)]
+      [_ #f]))
+  ;; Explicitly typed definitions all become the SAME ordered declaration
+  ;; pair consumed by checked-body. Extracting a source ascription here is
+  ;; not type inference: BOTH its original term and type still undergo the
+  ;; stock source checker, and opaque bodies are checked before sealing.
+  (define (ascribed-definition f op name ascribed)
+    (match-define (list e t) (ascription-parts ascribed))
+    (list (like f (list ': name t))
+          (like f (list op name e))))
+  (define (lower-top f [has-annotation? #f])
     (match (syntax->list f)
       [(list op header colon result bodies ...)
        #:when (and (memq (syntax-e op) '(define define-opaque))
                    (eq? (syntax-e colon) ':))
-       (match (syntax->list header)
-         [(cons (? identifier? fn) fs)
-          (define fields (groups (like header fs) f))
-          (define tys (like f (list 'Pi (like header fs) result)))
-          (list (like f (list ': fn tys))
-                (like f (list op (like header (cons fn (map car fields)))
-                              (sequence-body bodies f))))]
-         [_ (raise-syntax-error 'pre-pie "expected annotated function header" f header)])]
+       (cond
+         [(identifier? header)
+          (unless (= (length bodies) 1)
+            (raise-syntax-error 'pre-pie "annotated variable definition needs one expression" f))
+          (ascribed-definition f op header (like f (list 'ann (car bodies) result)))]
+         [else
+          (define-values (fn gs) (typed-head header f))
+          (ascribed-definition f op fn (typed-abstraction-ascription f gs result bodies))])]
+      [(list op (? identifier? name) e)
+       #:when (and (memq (syntax-e op) '(define define-opaque))
+                   (not has-annotation?))
+       (define a (or (typed-lambda-ascription e)
+                     (and (ascription-parts e) e)))
+       (if a (ascribed-definition f op name a) (list f))]
       [(list op header bodies ...)
        #:when (and (memq (syntax-e op) '(define define-opaque)) (> (length bodies) 1))
        (list (like f (list op header (sequence-body bodies f))))]
@@ -228,8 +276,17 @@
                                        #:unless (mentions-any? ty xs))
                               (cons x ty))))]
                 [_ #f])))
+       ;; Visible types are raw source syntax, not scoped type evidence.
+       ;; Crossing a new binder group can shadow an earlier identifier
+       ;; used by the saved type (or the saved scrutinee itself).
+       ;; Never reinsert such an annotation under the new scope.
+       (define inherited
+         (filter (lambda (entry)
+                   (not (or (mentions-any? (car entry) (or xs '()))
+                            (mentions-any? (cdr entry) (or xs '())))))
+                 visible))
        (if info (like body (list op args (add-result-annotation inner (car info)
-                                                   (append (cdr info) visible)))) body)]
+                                                   (append (cdr info) inherited)))) body)]
       [(list op schema value named branch)
        #:when (eq? (syntax-e op) 'with-record)
        (like body (list op schema value named ': expected branch))]
@@ -369,6 +426,9 @@
                                                    (append (take (map cons (map car fields) ids) i) locals))))))
                 (if (null? fields) (go body env)
                     (like s (list op nested (go body env))))]
+               [(list (or 'lambda 'λ) _ colon _ _ ...)
+                #:when (eq? (syntax-e colon) ':)
+                (go (typed-lambda-ascription s))]
                [(list (or 'lambda 'λ) params body)
                 (define-values (ids env) (bind (or (syntax->list params)
                                                     (raise-syntax-error 'pre-pie "expected parameters" s))
@@ -457,6 +517,10 @@
                [(list (? (lambda (n) (memq n (append specials '(Record make-record make-record/named get split-record with-record match))))))
                 (raise-syntax-error 'pre-pie "malformed mathematical form" s)]
                [(list '= A x y) (like s (list 'Id (go A) (go x) (go y)))]
+               [(list 'ann e t)
+                ;; Only the same bounded visible-result adapter already
+                ;; used for declared bodies; never guess a general motive.
+                (like s (list 'ann (go (add-result-annotation e t)) (go t)))]
                [(list* (? (lambda (n) (memq n '(Pair pack cons car cdr Id -> → ann)))) args)
                 (like s (cons op (map go args)))]
                [(list* (? (lambda (n) (memq n specials))) _)
@@ -625,7 +689,15 @@
        (define imports '())
        (define host '())
        (define terms '())
-       (for* ([raw (syntax->list #'(body ...))] [f (lower-top raw)])
+       (for* ([raw (syntax->list #'(body ...))]
+              [f (lower-top raw
+                    ;; An existing adjacent type declaration must still
+                    ;; check its own type AND an RHS ascription. Do not
+                    ;; manufacture a second declaration or discard either.
+                    (and (pair? terms)
+                         (match (syntax->list (car terms))
+                           [(list op _ _) (eq? (syntax-e op) ':)]
+                           [_ #f])))])
          (match (syntax->list f)
            [(cons op items)
             (case (syntax-e op)

@@ -82,7 +82,10 @@ J). Conversion is α and compatible β/δ, including split and J β rules.
 Transparent definitions unfold; opaque definitions expose only their checked
 type and identity. Ascription is a checking aid erased before core reduction.
 
-The user language derives arrows and automatic currying, Pair/Pairof,
+The user language derives arrows and automatic currying, explicitly typed
+anonymous lambdas, explicitly typed nested function headers, and inline or
+ascribed variable definitions from the same ordinary source
+checking path, Pair/Pairof,
 cons/car/cdr, the contractible Null/null, finite heterogeneous List/list,
 structural dependent records, and restricted irrefutable matching. Public
 `refl` is a transparent first-class function over small types; its private
