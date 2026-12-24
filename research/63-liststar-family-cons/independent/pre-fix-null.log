@@ -1,0 +1,22 @@
+sol69/candidate/implicit-global-tail.rkt:4:14: type mismatch: (ann (cons Null5693 null5694) (Sigma ((Null5656 : U)) Null5656))
+  context...:
+   sol69/candidate-collects/pre-pie/private/check.rkt:7:0: reject
+   racket-runtime/8.16/collects/racket/match/compiler.rkt:559:40: f391
+   sol69/candidate-collects/pre-pie/private/check.rkt:232:0: check-closed
+   sol69/candidate-collects/pre-pie/private/check.rkt:236:0: add-declaration
+   sol69/candidate-collects/pre-pie/private/check.rkt:265:0: elaborate
+   sol69/candidate-collects/pre-pie/elaborator.rkt:26:0: check-source
+   sol69/candidate-collects/pre-pie/private/surface.rkt:15:0: initialize
+   body of "sol69/candidate/implicit-global-tail.rkt"
+PREPIE_INDEPENDENT_SOURCE_VERIFIED
+PREPIE_CHECKED_SOURCE_BEGIN
+(: pp_serial_0 (Pi ((A : U) (x : A)) (Id A x x)))
+(define pp_serial_0 (lambda (A x) refl))
+PREPIE_CHECKED_SOURCE_END
+PREPIE_INDEPENDENT_SOURCE_VERIFIED
+PREPIE_CHECKED_SOURCE_BEGIN
+(: pp_serial_0 U)
+(define pp_serial_0 (Sigma ((f : (-> Word Word))) (Id (-> Word Word) (lambda (w) w) f)))
+(: pp_serial_1 pp_serial_0)
+(define pp_serial_1 (pack (lambda (w) w) refl))
+PREPIE_CHECKED_SOURCE_END

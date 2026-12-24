@@ -1,0 +1,108 @@
+Draft object absent locally; exact frozen master + embedded #68 patch SHA verified. Remote tree/blob receipt documented.
+patching file private/surface.rkt
+patching file private/surface.rkt
+patching file private/surface.rkt
+hand	0	True	0
+hand	1	True	0
+neg-alias-duplicate	0	True	1
+neg-alias-duplicate	1	True	1
+neg-bad-cons	0	True	1
+neg-bad-cons	1	True	1
+neg-bad-first	0	True	1
+neg-bad-first	1	True	1
+neg-bad-lambda	0	True	1
+neg-bad-lambda	1	True	1
+neg-bad-mid	0	True	1
+neg-bad-mid	1	True	1
+neg-bad-tail	0	True	1
+neg-bad-tail	1	True	1
+neg-bad-type	0	True	1
+neg-bad-type	1	True	1
+neg-big-U	0	True	1
+neg-big-U	1	True	1
+neg-duplicate	0	True	1
+neg-duplicate	1	True	1
+neg-odd-list	0	True	1
+neg-odd-list	1	True	1
+neg-p-proof	0	True	1
+neg-p-proof	1	True	1
+neg-prior-self-type	0	True	1
+neg-prior-self-type	1	True	1
+neg-substitution-order	0	True	1
+neg-substitution-order	1	True	1
+neg-too-long-cons	0	True	1
+neg-too-long-cons	1	True	1
+neg-unbound-value	0	True	1
+neg-unbound-value	1	True	1
+neg-variable-v-expression	0	True	1
+neg-variable-v-expression	1	True	1
+once-run	0	True	0
+once-run	1	True	0
+positive	0	True	0
+positive	1	True	0
+star-hand	0	True	0
+star-hand	1	True	0
+star-lang	0	True	0
+star-lang	1	True	0
+star-neg-annotation-anchor	0	True	1
+star-neg-annotation-anchor	1	True	1
+star-neg-bad-prefix	0	True	1
+star-neg-bad-prefix	1	True	1
+star-neg-bad-tail-lambda	0	True	1
+star-neg-bad-tail-lambda	1	True	1
+star-neg-bad-tail-single	0	True	1
+star-neg-bad-tail-single	1	True	1
+star-neg-bad-tail-type	0	True	1
+star-neg-bad-tail-type	1	True	1
+star-neg-bad-tail	0	True	1
+star-neg-bad-tail	1	True	1
+star-neg-big-U	0	True	1
+star-neg-big-U	1	True	1
+star-neg-duplicate-alias	0	True	1
+star-neg-duplicate-alias	1	True	1
+star-neg-duplicate-fixed	0	True	1
+star-neg-duplicate-fixed	1	True	1
+star-neg-duplicate-star	0	True	1
+star-neg-duplicate-star	1	True	1
+star-neg-family-bad-tail	0	True	1
+star-neg-family-bad-tail	1	True	1
+star-neg-family-big-domain	0	True	1
+star-neg-family-big-domain	1	True	1
+star-neg-family-big-sigma	0	True	1
+star-neg-family-big-sigma	1	True	1
+star-neg-family-big-tail	0	True	1
+star-neg-family-big-tail	1	True	1
+star-neg-macro-constant	0	True	1
+star-neg-macro-constant	1	True	1
+star-neg-odd-star	0	True	1
+star-neg-odd-star	1	True	1
+star-neg-proof-family	0	True	1
+star-neg-proof-family	1	True	1
+star-neg-shadow-first	0	True	1
+star-neg-shadow-first	1	True	1
+star-neg-source-anchor	0	True	1
+star-neg-source-anchor	1	True	1
+star-neg-zero-star	0	True	1
+star-neg-zero-star	1	True	1
+star-neg-zero-type-star	0	True	1
+star-neg-zero-type-star	1	True	1
+star-null-regression	0	True	0
+star-null-regression	1	True	0
+star-once-macro	0	True	0
+star-once-macro	1	True	0
+star-once-source	0	True	0
+star-once-source	1	True	0
+star-once-tail	0	True	0
+star-once-tail	1	True	0
+star-positive	0	True	0
+star-positive	1	True	0
+PASS 94 mode checks
+new-hand scoped PASS 55 exact scoped declarations via ordinal global bijection (opaque bodies unobservable)
+new-hand raw PASS 55 raw Ann-aware scoped declarations (including opaque bodies)
+old-new scoped PASS 33 exact scoped declarations via ordinal global bijection (opaque bodies unobservable)
+old-new raw PASS 33 raw Ann-aware scoped declarations (including opaque bodies)
+legacy-hand scoped PASS 33 exact scoped declarations via ordinal global bijection (opaque bodies unobservable)
+legacy-hand raw PASS 33 raw Ann-aware scoped declarations (including opaque bodies)
+PASS prepie-liststar-root-replay/star-positive.pp (55 declarations): frozen source + independent signature + exact scoped correspondence
+PASS prepie-liststar-root-replay/star-hand.pp (55 declarations): frozen source + independent signature + exact scoped correspondence
+PASS explicit zero-budget no judgment

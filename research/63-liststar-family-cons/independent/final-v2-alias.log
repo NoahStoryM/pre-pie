@@ -1,0 +1,5 @@
+PASS alias-prefix-tail.rkt 1 0 4 
+PASS alias-prefix-tail.rkt 0 0 0 
+PASS alias-prefix-repeat.rkt 0 1 0 sol69/candidate/alias-prefix-repeat.rkt:6:44: pre-pie: duplicate value binding in typed telescope
+PASS alias-prefix-repeat.rkt 1 1 0 sol69/candidate/alias-prefix-repeat.rkt:6:44: pre-pie: duplicate value binding in typed telescope
+TOTAL 4 4

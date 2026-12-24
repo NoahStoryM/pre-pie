@@ -1,0 +1,95 @@
+patching file private/surface.rkt
+patching file private/surface.rkt
+patching file private/surface.rkt
+alias-prefix-repeat	0	1
+alias-prefix-repeat	1	1
+alias-prefix-tail	0	0
+alias-prefix-tail	1	0
+bad-single	0	1
+bad-single	1	1
+bad-tail-formation	0	1
+bad-tail-formation	1	1
+bad-tail	0	1
+bad-tail	1	1
+family-alias	0	0
+family-alias	1	0
+family-large-codomain	0	1
+family-large-codomain	1	1
+family-large-domain	0	1
+family-large-domain	1	1
+family	0	0
+family	1	0
+first-v-second-negative	0	1
+first-v-second-negative	1	1
+identity-not-defeq	0	0
+identity-not-defeq	1	0
+implicit-global-tail	0	0
+implicit-global-tail	1	0
+legacy	0	0
+legacy	1	0
+lexical	0	0
+lexical	1	0
+negative-empty-type	0	1
+negative-empty-type	1	1
+negative-empty	0	1
+negative-empty	1	1
+negative-liststar-large	0	1
+negative-liststar-large	1	1
+negative-odd	0	1
+negative-odd	1	1
+null-tail-shadow	0	0
+null-tail-shadow	1	0
+old-comparison	0	0
+old-comparison	1	0
+once-expanded	0	0
+once-expanded	1	0
+once-raw	0	0
+once-raw	1	0
+provider	0	0
+provider	1	0
+raw-macro-negative	0	1
+raw-macro-negative	1	1
+raw-macro	0	0
+raw-macro	1	0
+rename-form	0	0
+rename-form	1	0
+renamed	0	0
+renamed	1	0
+repeat-fixed-null	0	1
+repeat-fixed-null	1	1
+shadow-nearest	0	0
+shadow-nearest	1	0
+shadow-own-type	0	0
+shadow-own-type	1	0
+shapes	0	0
+shapes	1	0
+single-as-type	0	0
+single-as-type	1	0
+strict-repeat	0	1
+strict-repeat	1	1
+types	0	0
+types	1	0
+zero-call-and-annotation	0	0
+zero-call-and-annotation	1	0
+PASS 70 independent mode checks
+identity-not-defeq PASS 6 exact scoped declarations via ordinal global bijection (opaque bodies unobservable)
+null-tail-shadow PASS 6 exact scoped declarations via ordinal global bijection (opaque bodies unobservable)
+old-comparison PASS 6 exact scoped declarations via ordinal global bijection (opaque bodies unobservable)
+shadow-own-type PASS 6 exact scoped declarations via ordinal global bijection (opaque bodies unobservable)
+shadow-nearest PASS 6 exact scoped declarations via ordinal global bijection (opaque bodies unobservable)
+renamed PASS 7 exact scoped declarations via ordinal global bijection (opaque bodies unobservable)
+lexical PASS 12 exact scoped declarations via ordinal global bijection (opaque bodies unobservable)
+once-raw PASS 4 exact scoped declarations via ordinal global bijection (opaque bodies unobservable)
+provider PASS 5 exact scoped declarations via ordinal global bijection (opaque bodies unobservable)
+legacy PASS 6 exact scoped declarations via ordinal global bijection (opaque bodies unobservable)
+family PASS 12 exact scoped declarations via ordinal global bijection (opaque bodies unobservable)
+rename-form PASS 7 exact scoped declarations via ordinal global bijection (opaque bodies unobservable)
+alias-prefix-tail PASS 7 exact scoped declarations via ordinal global bijection (opaque bodies unobservable)
+family-alias PASS 7 exact scoped declarations via ordinal global bijection (opaque bodies unobservable)
+types PASS 10 exact scoped declarations via ordinal global bijection (opaque bodies unobservable)
+raw-macro PASS 5 exact scoped declarations via ordinal global bijection (opaque bodies unobservable)
+implicit-global-tail PASS 9 exact scoped declarations via ordinal global bijection (opaque bodies unobservable)
+shapes PASS 18 exact scoped declarations via ordinal global bijection (opaque bodies unobservable)
+single-as-type PASS 4 exact scoped declarations via ordinal global bijection (opaque bodies unobservable)
+once-expanded PASS 4 exact scoped declarations via ordinal global bijection (opaque bodies unobservable)
+TOTAL 20 groups 147 exact scoped declarations

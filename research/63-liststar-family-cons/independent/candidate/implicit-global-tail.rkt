@@ -1,0 +1,15 @@
+#lang pre-pie
+; The implicit Null tail must never be abstracted if actual standard Null is selected.
+(: fixed (Pair U Null))
+(define fixed (typed-list U Null))
+(: fixed-source (Pair U Null))
+(define fixed-source (typed-list/source U Null))
+(: fixed-shadow (Pair U (Pair U Null)))
+(define fixed-shadow (typed-list/shadow U Null U Null))
+(define-syntax-rule (type-name) Null)
+(: fixed-macro (Pair U Null))
+(define fixed-macro (typed-list U (type-name)))
+(: explicit-dep (Σ ([X : U]) X))
+(define explicit-dep (typed-list* U Null Null null))
+(: explicit-dep-source (Σ ([X : U]) X))
+(define explicit-dep-source (typed-list*/source U Null Null null))

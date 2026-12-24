@@ -1,0 +1,65 @@
+PASS bad-single.rkt 1 1 2 sol69/candidate/bad-single.rkt:3:27: U is a large type, not an inhabitant of U
+PASS bad-tail-formation.rkt 0 1 0 sol69/candidate/bad-tail-formation.rkt:3:32: type mismatch: p5661
+PASS bad-tail-formation.rkt 1 1 2 sol69/candidate/bad-tail-formation.rkt:3:32: type mismatch: p5661
+PASS bad-single.rkt 0 1 0 sol69/candidate/bad-single.rkt:3:27: U is a large type, not an inhabitant of U
+PASS family-alias.rkt 1 0 5 
+PASS bad-tail.rkt 0 1 0 sol69/candidate/bad-tail.rkt:3:29: type mismatch: (refl5697 A5660 b5662)
+PASS bad-tail.rkt 1 1 2 sol69/candidate/bad-tail.rkt:3:29: type mismatch: (refl5697 A5660 b5662)
+PASS family-alias.rkt 0 0 0 
+PASS family-large-codomain.rkt 0 1 0 sol69/candidate/family-large-codomain.rkt:5:31: U is a large type, not an inhabitant of U
+PASS family-large-domain.rkt 1 1 4 sol69/candidate/family-large-domain.rkt:5:15: U is a large type, not an inhabitant of U
+PASS family-large-domain.rkt 0 1 0 sol69/candidate/family-large-domain.rkt:5:15: U is a large type, not an inhabitant of U
+PASS family-large-codomain.rkt 1 1 4 sol69/candidate/family-large-codomain.rkt:5:31: U is a large type, not an inhabitant of U
+PASS family.rkt 0 0 0 
+PASS first-v-second-negative.rkt 0 1 0 sol69/candidate/first-v-second-negative.rkt:3:2: type mismatch: (ann (cons a5661 (cons a5661 (refl5697 A5660 a5661))) (Sigma ((a5662 : A5660)) (Sigma ((a5663 : A5660)) (Id A5660 a5663 a5663))))
+PASS first-v-second-negative.rkt 1 1 2 sol69/candidate/first-v-second-negative.rkt:3:2: type mismatch: (ann (cons a5661 (cons a5661 (refl5697 A5660 a5661))) (Sigma ((a5662 : A5660)) (Sigma ((a5663 : A5660)) (Id A5660 a5663 a5663))))
+PASS family.rkt 1 0 4 
+PASS identity-not-defeq.rkt 1 0 3 
+PASS implicit-global-tail.rkt 1 0 3 
+PASS legacy.rkt 0 0 0 
+PASS identity-not-defeq.rkt 0 0 0 
+PASS implicit-global-tail.rkt 0 0 0 
+PASS legacy.rkt 1 0 3 
+PASS lexical.rkt 0 0 0 
+PASS negative-empty-type.rkt 1 1 0 sol69/candidate/negative-empty-type.rkt:3:12: List*: expected at least the tail type
+PASS negative-empty-type.rkt 0 1 0 sol69/candidate/negative-empty-type.rkt:3:12: List*: expected at least the tail type
+PASS lexical.rkt 1 0 3 
+PASS negative-empty.rkt 1 1 0 sol69/candidate/negative-empty.rkt:3:12: pre-pie: typed-list* expects interleaved type/value pairs with an explicit tail
+PASS negative-empty.rkt 0 1 0 sol69/candidate/negative-empty.rkt:3:12: pre-pie: typed-list* expects interleaved type/value pairs with an explicit tail
+PASS negative-odd.rkt 0 1 0 sol69/candidate/negative-odd.rkt:2:34: pre-pie: typed-list* expects interleaved type/value pairs with an explicit tail
+PASS null-tail-shadow.rkt 0 0 0 
+PASS negative-odd.rkt 1 1 0 sol69/candidate/negative-odd.rkt:2:34: pre-pie: typed-list* expects interleaved type/value pairs with an explicit tail
+PASS null-tail-shadow.rkt 1 0 3 
+PASS old-comparison.rkt 1 0 3 
+PASS old-comparison.rkt 0 0 0 
+PASS once-expanded.rkt 1 0 3 
+PASS once-raw.rkt 0 0 0 
+PASS once-raw.rkt 1 0 3 
+PASS once-expanded.rkt 0 0 0 
+PASS provider.rkt 0 0 0 
+PASS provider.rkt 1 0 3 
+PASS raw-macro-negative.rkt 0 1 0 sol69/candidate/raw-macro-negative.rkt:4:2: type mismatch: (ann (cons a5853 (refl5888 A5852 a5853)) (Sigma ((anonymous5854 : A5852)) (Id A5852 a5853 a5853)))
+PASS raw-macro.rkt 0 0 0 
+PASS raw-macro.rkt 1 0 3 
+PASS rename-form.rkt 0 0 0 
+PASS raw-macro-negative.rkt 1 1 2 sol69/candidate/raw-macro-negative.rkt:4:2: type mismatch: (ann (cons a5853 (refl5888 A5852 a5853)) (Sigma ((anonymous5854 : A5852)) (Id A5852 a5853 a5853)))
+PASS renamed.rkt 1 0 4 
+PASS rename-form.rkt 1 0 3 
+PASS repeat-fixed-null.rkt 0 1 0 sol69/candidate/repeat-fixed-null.rkt:3:21: pre-pie: duplicate value binding in typed telescope
+PASS renamed.rkt 0 0 0 
+PASS repeat-fixed-null.rkt 1 1 0 sol69/candidate/repeat-fixed-null.rkt:3:21: pre-pie: duplicate value binding in typed telescope
+PASS shadow-nearest.rkt 1 0 3 
+PASS shadow-nearest.rkt 0 0 0 
+PASS shadow-own-type.rkt 0 0 0 
+PASS shadow-own-type.rkt 1 0 3 
+PASS shapes.rkt 0 0 0 
+PASS shapes.rkt 1 0 3 
+PASS single-as-type.rkt 0 0 0 
+PASS single-as-type.rkt 1 0 3 
+PASS strict-repeat.rkt 0 1 0 sol69/candidate/strict-repeat.rkt:3:21: pre-pie: duplicate value binding in typed telescope
+PASS strict-repeat.rkt 1 1 0 sol69/candidate/strict-repeat.rkt:3:21: pre-pie: duplicate value binding in typed telescope
+PASS types.rkt 0 0 0 
+PASS types.rkt 1 0 3 
+PASS zero-call-and-annotation.rkt 0 0 0 
+PASS zero-call-and-annotation.rkt 1 0 3 
+TOTAL 64 64

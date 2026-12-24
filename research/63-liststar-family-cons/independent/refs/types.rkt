@@ -1,0 +1,13 @@
+#lang pre-pie
+(define (single [A : U] [a : A]) : A a)
+(define (proper [A : U] [a : A] [b : A]) : (Pair A (Pair A Null))
+  (ann (cons a (cons b null)) (Σ ([x : A] [y : A]) Null)))
+(define (legacy-proper [A : U] [a : A] [b : A]) : (List A A)
+  (ann (cons a (cons b null)) (Σ ([x : A] [y : A]) Null)))
+(define (improper [A : U] [a : A] [b : A]) : (Pair A A)
+  (ann (cons a b) (Σ ([x : A]) A)))
+(define (hetero [A : U] [a : A] [b : Word]) : (Pair A (Pair Word (-> A A)))
+  (ann (cons a (cons b (lambda (x) x))) (Σ ([x : A] [y : Word]) (-> A A))))
+(define (large [A : U] [a : A]) : (Pair A U)
+  (ann (cons a A) (Σ ([x : A]) U)))
+(define (large-alone [A : U]) : U A)

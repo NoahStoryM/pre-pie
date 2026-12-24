@@ -1,0 +1,158 @@
+--- a/private/surface.rkt
++++ b/private/surface.rkt
+@@ -4,9 +4,9 @@
+          (for-syntax racket/base racket/list racket/match syntax/apply-transformer))
+ (provide (rename-out [pie-module-begin #%module-begin])
+          require provide rename-in rename-out prefix-in only-in all-from-out submod file
+-         define-syntax-rule refl typed-cons typed-list
++         define-syntax-rule refl typed-cons typed-list typed-list* typed-list*/shadow typed-list/shadow typed-list*/source typed-list/source
+          (rename-out [null-type Null] [null-value null]
+-                     [pie-List List] [pie-list list] [pie-Pairof Pairof]))
++                     [pie-List List] [pie-List* List*] [pie-list list] [pie-Pairof Pairof]))
+ 
+ ;; A binding is a checked graph node and its private canonical stock name.
+ ;; Only native binding origins registered by imports can enter the resolver.
+@@ -83,10 +83,15 @@
+ (define null-type (car null-terms))
+ (define null-value (cadr null-terms))
+ ;; Native hygienic macros: no new kernel syntax for variable arity.
++(define-syntax (pie-List* stx)
++  (syntax-case stx ()
++    [(_) (raise-syntax-error 'List* "expected at least the tail type" stx)]
++    [(_ A) #'A]
++    [(_ A B Bs ...) (syntax/loc stx (Pair A (pie-List* B Bs ...)))]
++    [_ (raise-syntax-error 'List* "expected proper type sequence" stx)]))
+ (define-syntax pie-List
+   (syntax-rules ()
+-    [(_) null-type]
+-    [(_ A As ...) (Pair A (pie-List As ...))]))
++    [(_ A ...) (pie-List* A ... null-type)]))
+ (define-syntax pie-list
+   (syntax-rules ()
+     [(_) null-value]
+@@ -98,7 +103,27 @@
+ (define-syntax (typed-list stx)
+   (raise-syntax-error 'typed-list "experimental mathematical form" stx))
+ 
++(define-syntax (typed-list* stx)
++  (raise-syntax-error 'typed-list* "experimental mathematical form" stx))
++(define-syntax (typed-list*/shadow stx)
++  (raise-syntax-error 'typed-list*/shadow "experimental mathematical form" stx))
++(define-syntax (typed-list/shadow stx)
++  (raise-syntax-error 'typed-list/shadow "experimental mathematical form" stx))
++(define-syntax (typed-list*/source stx)
++  (raise-syntax-error 'typed-list*/source "experimental mathematical form" stx))
++(define-syntax (typed-list/source stx)
++  (raise-syntax-error 'typed-list/source "experimental mathematical form" stx))
++
+ (begin-for-syntax
++  (define (typed-mode op)
++    (for/or ([p (list (cons #'typed-cons '(cons strict macro))
++                      (cons #'typed-list '(list strict macro))
++                      (cons #'typed-list* '(star strict macro))
++                      (cons #'typed-list*/shadow '(star shadow macro))
++                      (cons #'typed-list/shadow '(list shadow macro))
++                      (cons #'typed-list*/source '(star strict source))
++                      (cons #'typed-list/source '(list strict source)))])
++      (and (free-identifier=? op (car p)) (cdr p))))
+   (define atoms '(U Word))
+   (define specials '(Pi Π Sigma Σ lambda λ J split Pair pack cons car cdr Id = -> → ann))
+   (define (like s d) (datum->syntax s d s s))
+@@ -143,7 +168,7 @@
+   (define (schema-by-ctor id records)
+     (for/or ([p records]) (and (free-identifier=? id (schema-ctor (cdr p))) (cdr p))))
+   (define (namespace-ref x globals records)
+-    (or (memq (syntax-e x) '(Null null refl List list Pairof))
++    (or (memq (syntax-e x) '(Null null refl List List* list Pairof))
+         (global-ref x globals) (global-ref x records)))
+   (define (replace-identities stx mapping)
+     (cond [(identifier? stx)
+@@ -348,38 +373,59 @@
+          (define tr
+            (and (not (local-ref op locals)) (not (global-ref op globals))
+                 (not (memq (syntax-e op) (append atoms specials '(Record make-record make-record/named get split-record with-record match))))
+-                (not (free-identifier=? op #'typed-cons))
+-                (not (free-identifier=? op #'typed-list))
++                (not (typed-mode op))
+                 (syntax-local-value op (lambda () #f))))
+          (if (procedure? tr)
+              (outer-expand (syntax-local-apply-transformer tr op 'expression #f t) (sub1 left)) t)]
+         [_ t]))
+-    (define (typed-form args is-list)
+-      (unless (if is-list (even? (length args)) (= 4 (length args)))
+-        (raise-syntax-error 'pre-pie "expected interleaved type/value pairs" s))
++    ;; Uniform explicit-tail telescope; the final pair is never a binder.
++    ;; Policy variants are separate experimental names, never fallback modes.
++    (define (typed-form args mode)
++      (match-define (list shape duplicate-policy anchor-policy) mode)
++      (unless (case shape
++                [(cons) (= 4 (length args))]
++                [(list) (even? (length args))]
++                [(star) (and (positive? (length args)) (even? (length args)))])
++        (raise-syntax-error 'pre-pie
++          (case shape
++            [(cons) "typed-cons expects exactly two interleaved type/value pairs"]
++            [(list) "typed-list expects interleaved type/value pairs"]
++            [(star) "typed-list* expects interleaved type/value pairs with an explicit tail"]) s))
++      (define entries (if (eq? shape 'list) (append args (list #'null-type #'null-value)) args))
+       (define types '())
+       (define values '())
+       (define binders '())
+       (define mapping '())
+       (define (resolve e)
+         (and (identifier? e) (or (local-ref e locals) (global-ref e globals))))
+-      (for ([i (in-range 0 (length args) 2)])
+-        (define t (list-ref args i))
+-        (define e (outer-expand (list-ref args (add1 i)) (sub1 fuel)))
+-        (define origin (and (or is-list (= i 0)) (resolve e)))
+-        (when (and origin (ormap (lambda (p) (eq? (syntax-e origin) (syntax-e (car p)))) mapping))
++      (for ([i (in-range 0 (length entries) 2)])
++        (define t (list-ref entries i))
++        (define raw (list-ref entries (add1 i)))
++        (define prefix? (< (+ i 2) (length entries)))
++        (define e (if (and prefix? (eq? anchor-policy 'macro))
++                      (outer-expand raw (sub1 fuel)) raw))
++        (define origin (and prefix? (resolve e)))
++        (when (and origin (eq? duplicate-policy 'strict)
++                   (ormap (lambda (p) (eq? (syntax-e origin) (syntax-e (car p)))) mapping))
+           (raise-syntax-error 'pre-pie "duplicate value binding in typed telescope" s e))
+-        (define binder (fresh (if origin e (like e 'anonymous))))
+-        (set! types (append types (list (replace-identities (go t) mapping))))
++        ;; Resolve each type using *previous* mapping only; current value is
++        ;; compiled at call site and does not see generated Sigma binders.
++        (set! types
++          (append types
++                  (list (if (and (eq? shape 'list) (not prefix?))
++                            ;; Synthesized fixed Null is not a user type
++                            ;; occurrence, even when Null is a chosen anchor.
++                            (go t)
++                            (replace-identities (go t) mapping)))))
+         (set! values (append values (list (go e))))
+-        (set! binders (append binders (list binder)))
+-        (when origin (set! mapping (cons (cons origin binder) mapping))))
++        (when prefix?
++          (define binder (fresh (if origin e (like e 'anonymous))))
++          (set! binders (append binders (list binder)))
++          (when origin (set! mapping (cons (cons origin binder) mapping)))))
+       (define (sigma id t body) (like s (list 'Sigma (list (list id ': t)) body)))
+       (define (pack x y) (like s (list 'cons x y)))
+-      (define pairs (if is-list types (take types 1)))
+-      (define tail (if is-list (go #'null-type) (cadr types)))
+-      (define ty (foldr sigma tail (take binders (length pairs)) pairs))
+-      (define val (if is-list (foldr pack (go #'null-value) values) (pack (car values) (cadr values))))
++      (define ty (foldr sigma (last types) binders (drop-right types 1)))
++      (define val (foldr pack (last values) (drop-right values 1)))
+       (like s (list 'ann val ty)))
+     (cond
+       [(identifier? s)
+@@ -404,8 +450,8 @@
+                  (syntax-local-value op (lambda () #f))))
+           (cond
+             [(and (identifier? op) (not (local-ref op locals)) (not (global-ref op globals))
+-                   (or (free-identifier=? op #'typed-cons) (free-identifier=? op #'typed-list)))
+-             (typed-form rest (free-identifier=? op #'typed-list))]
++                   (typed-mode op))
++             (typed-form rest (typed-mode op))]
+             [(procedure? transformer)
+              (go (syntax-local-apply-transformer transformer op 'expression #f s))]
+             [else

@@ -1,0 +1,13 @@
+#lang pre-pie
+(define (single [A : U] [a : A]) : (List* A) a)
+(define (proper [A : U] [a : A] [b : A]) : (List* A A Null)
+  (typed-list* A a A b Null null))
+(define (legacy-proper [A : U] [a : A] [b : A]) : (List A A)
+  (typed-list* A a A b Null null))
+(define (improper [A : U] [a : A] [b : A]) : (List* A A)
+  (typed-list* A a A b))
+(define (hetero [A : U] [a : A] [b : Word]) : (List* A Word (-> A A))
+  (typed-list* A a Word b (-> A A) (lambda (x) x)))
+(define (large [A : U] [a : A]) : (List* A U)
+  (typed-list* A a U A))
+(define (large-alone [A : U]) : (List* U) A)

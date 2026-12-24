@@ -1,0 +1,11 @@
+#lang s-exp "../base.rkt"
+(: fixed (Pair U Null))
+(define fixed (typed-list U Null))
+(: fixed-source (Pair U Null))
+(define fixed-source (typed-list/source U Null))
+(: fixed-shadow (Pair U Null))
+(define fixed-shadow (typed-list/shadow U Null))
+(: mixed (Σ ([X : U]) (Pair X Null)))
+(define mixed (typed-list U Null Null null))
+(: explicit (Σ ([X : U]) X))
+(define explicit (typed-list* U Null Null null))

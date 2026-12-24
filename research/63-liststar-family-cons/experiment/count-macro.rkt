@@ -1,0 +1,11 @@
+#lang racket/base
+(require (for-syntax racket/base))
+(provide once exactly-once)
+(begin-for-syntax (define calls 0))
+(define-syntax (once stx)
+  (set! calls (add1 calls))
+  (when (> calls 1) (raise-syntax-error 'once "value expanded twice" stx))
+  (syntax-case stx () [(_ x) #'x]))
+(define-syntax (exactly-once stx)
+  (unless (= calls 1) (raise-syntax-error 'exactly-once "value not expanded exactly once" stx))
+  (syntax-case stx () [(_ x) #'x]))
