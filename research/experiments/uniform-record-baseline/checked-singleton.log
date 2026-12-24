@@ -1,0 +1,1 @@
+../terra-prepie-uniform-baseline/singleton.pp: stock/export pass (17 declarations); independent signature pass; PASS 17 declarations stock=0.36474609375 ms export=1.62744140625 ms recheck=0.962890625 ms traversal=3226
