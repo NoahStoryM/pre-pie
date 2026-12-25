@@ -1,0 +1,14 @@
+client: accepted + independently verified
+math-client: accepted + independently verified
+phase: accepted + independently verified
+duplicate: accepted + independently verified
+hygiene: accepted + independently verified
+unused-host: accepted + independently verified
+authentic-alias: accepted + independently verified
+bad-forward: rejected as expected
+bad-phase: rejected as expected
+bad-host: rejected as expected
+bad-opaque: rejected as expected
+bad-transparent: rejected as expected
+bad-conflict: rejected as expected
+bad-excluded: rejected as expected
