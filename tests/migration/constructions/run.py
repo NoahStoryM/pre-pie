@@ -11,7 +11,6 @@ NEG={
     "anonymous-head": ('(define bad (λ ([_ : (-> Word Word)] [x : Word]) : Word (_ x)))', 'anonymous binding'),
     "anonymous-list-prefix": ('(define-syntax-rule (_ x) x)\n(define (bad [x : Word]) : (List Word) (list Word (_ x)))', 'anonymous binding'),
     "anonymous-argument": ('(define bad : Word ((λ ([_ : Word] [x : Word]) : Word x) null null))', 'type mismatch'),
-    "ordinary-duplicate": ('(define bad (λ ([a : Word] [a : Word]) : Word a))', 'invalid or duplicate mathematical binders'),
     "bad-family": ('(define (bad [a : Word]) : (Pair Word Word) (cons* Word a (λ (x) Type0) Word))', 'Type0 is a large type'),
     "large-domain": ('(define bad : (Σ ([A : Type0]) A) (cons* Type0 Word (λ (T) T) null))', 'Type0 is a large type'),
     "bad-tail": ('(define (bad [a : Word]) : (Σ ([x : Word]) (= Word x x)) (cons* Word a (λ (x) (= Word x x)) null))', 'type mismatch'),
@@ -33,7 +32,7 @@ with tempfile.TemporaryDirectory(prefix="prepie-constructions-") as td:
     def run(src,audit):
         return subprocess.run([RACKET,str(src)],cwd=ROOT,env=env|{"PREPIE_VERIFY_SOURCE":str(int(audit))},capture_output=True,text=True,timeout=240)
     traces={}
-    for name in ("positive","client","forms-list","forms-hand","once"):
+    for name in ("positive","client","forms-list","forms-hand","once","ordinary-duplicate"):
         for audit in (False,True):
             r=run(HERE/(name+".rkt"),audit)
             assert r.returncode==0,(name,audit,r.stdout,r.stderr)
@@ -42,7 +41,7 @@ with tempfile.TemporaryDirectory(prefix="prepie-constructions-") as td:
             print("PASS",name,audit,flush=True)
             body=re.findall(r"PREPIE_CHECKED_SOURCE_BEGIN\n(.*?)PREPIE_CHECKED_SOURCE_END\n",r.stdout,re.S)[-1]
             out=mount/f"{name}-{audit}.pp";out.write_text(body);traces[name,audit]=out
-    for left,right in [(traces[name,False],traces[name,True]) for name in ("positive","client","forms-list","forms-hand","once")]+[(traces["forms-list",True],traces["forms-hand",True])]:
+    for left,right in [(traces[name,False],traces[name,True]) for name in ("positive","client","forms-list","forms-hand","once","ordinary-duplicate")]+[(traces["forms-list",True],traces["forms-hand",True])]:
         r=subprocess.run([RACKET,str(HERE.parent/"scoped-diff.rkt"),str(ROOT),str(left),str(right)],capture_output=True,text=True,timeout=240)
         assert r.returncode==0 and "exact scoped declarations" in r.stdout,(r.stdout,r.stderr)
         print(r.stdout.strip(),flush=True)
@@ -54,4 +53,4 @@ with tempfile.TemporaryDirectory(prefix="prepie-constructions-") as td:
             assert "budget exhausted" not in r.stderr and "contract violation" not in r.stderr,r.stderr
             assert re.search(re.escape(p.name)+r":\d+:\d+:",r.stderr),r.stderr
             print("PASS rejection",name,audit,flush=True)
-print(f"PASS Base construction: 5 positive + {len(NEG)} negative modules in both modes")
+print(f"PASS Base construction: 6 positive + {len(NEG)} negative modules in both modes")

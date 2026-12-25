@@ -331,14 +331,19 @@
       (raise-syntax-error 'pre-pie "invalid or duplicate mathematical binders" at))
     (define fresh-ids (map fresh ids))
     (values fresh-ids (append (map cons ids fresh-ids) env)))
-  ;; Every `_` occupies a real slot but offers no source name to resolve.
-  ;; Other binders retain the existing duplicate policy.
+  ;; Curried abstraction/local binding is a sequence of unary binders.
+  ;; The same spelling may occur again; each slot is fresh and the latest
+  ;; lexical identity wins. Pattern/record/motive groups still use bind.
+  (define (extend-abstract x id env)
+    (if (wildcard? x) env (cons (cons x id) env)))
   (define (abstract-bind ids env at)
-    (define actual (map (lambda (x) (if (wildcard? x) (fresh x) x)) ids))
-    (define-values (fresh-ids _) (bind actual env at))
-    (define mappings
-      (for/list ([x ids] [id fresh-ids] #:unless (wildcard? x)) (cons x id)))
-    (values fresh-ids (append mappings env)))
+    (define-values (rev inner)
+      (for/fold ([rev '()] [scope env]) ([x ids])
+        (define actual (if (wildcard? x) (fresh x) x))
+        (define-values (one _) (bind (list actual) '() at))
+        (define id (car one))
+        (values (cons id rev) (extend-abstract x id scope))))
+    (values (reverse rev) inner))
   (define (groups s at [core? #f])
     (define fs (syntax->list s))
     (unless fs (raise-syntax-error 'pre-pie "expected a proper telescope" at s))
@@ -585,6 +590,10 @@
   ;; re-expanded when adapting a match to a previously compiled signature.
   (define match-visible-origin (gensym 'match-visible-origin))
   (define match-compiled-result (gensym 'match-compiled-result))
+  (define (extend-visible x shape visible)
+    (if (wildcard? x) visible
+        (let ([outer (filter (lambda (p) (not (mentions-any? (car p) (list x)))) visible)])
+          (if shape (cons (cons x shape) outer) outer))))
   (define (visible-list-shape raw core shadowing)
     (match (syntax->list raw)
       [(cons (? identifier? op) ts)
@@ -636,10 +645,11 @@
     (define (step es env vis next [pending (map car es)])
       (define xs (map car es))
       (define-values (ids inner) (abstract-bind xs env s))
-      (define shapes '())
+      (define shapes vis)
       (define pairs
         (for/list ([e es] [id ids])
           (match-define (list x t rhs) e)
+          (set! shapes (extend-visible x #f shapes))
           (define rhs*
             (parameterize ([current-unavailable-locals
                             (append pending-block
@@ -648,8 +658,7 @@
              (cond [t
                    (define ty (compile-term t env globals records (sub1 fuel)))
                    (define shape (visible-list-shape t ty (map car env)))
-                   (when (and shape (not (wildcard? x)))
-                     (set! shapes (cons (cons x shape) shapes)))
+                   (set! shapes (extend-visible x shape shapes))
                    (like rhs (list 'ann (compile-expected rhs t ty env globals records (sub1 fuel) vis) ty))]
                   [else
                    (define compiled (compile-term rhs env globals records (sub1 fuel)))
@@ -658,13 +667,11 @@
                       #:when (and (eq? (keyword a) 'ann) (eq? (syntax-e ca) 'ann)
                                   (not (local-ref a env)) (not (global-ref a globals)))
                       (define shape (visible-list-shape raw-ty core-ty (map car env)))
-                      (when (and shape (not (wildcard? x)))
-                        (set! shapes (cons (cons x shape) shapes)))]
+                      (set! shapes (extend-visible x shape shapes))]
                      [_ (void)])
                    compiled])))
           (list id rhs*)))
-      (define vis* (append shapes (filter (lambda (v) (not (mentions-any? (car v) xs))) vis)))
-      (define body (next inner vis*))
+      (define body (next inner shapes))
       (if (null? pairs) body (like s (list '#%local-definitions pairs body))))
     (if (eq? (keyword op) 'let)
         (step entries locals visible finish)
@@ -739,23 +746,16 @@
              (define dep? (eq? (keyword (car (syntax->list raw))) 'Pi))
              (define mappings
                (if dep? (map cons (map car compiled-fields) ids) '()))
-             ;; A type from an outer scope stays scoped to its canonical
-             ;; identities. Only shadowing of the scrutinee key hides a
-             ;; saved shape. Preserve the raw-type conservative same-group
-             ;; policy for dependent telescope fields only.
-             (define inherited
-               (filter (lambda (entry) (not (mentions-any? (car entry) xs))) visible))
+             ;; Each domain is already compiled in its correct preceding
+             ;; scope. Future SAME-spelling binders cannot change that shape.
+             ;; Conversely a later binding hides an earlier visible shape
+             ;; even when the later binding has no recognizable List form.
              (define next-visible
-               (append
-                (filter values
-                 (for/list ([x xs] [f fields] [cf compiled-fields] [i (in-naturals)]
-                            #:unless (or (wildcard? x)
-                                         (and dep? (mentions-any? (cadr f) (drop xs i)))))
-                   (define shape (visible-list-shape (cadr f)
-                       (replace-identities (cadr cf) (take mappings (if dep? i 0)))
-                       (append (if dep? (take xs i) '()) (map car locals))))
-                   (and shape (cons x shape))))
-                inherited))
+               (for/fold ([vis visible]) ([x xs] [f fields] [cf compiled-fields] [i (in-naturals)])
+                 (define shape (visible-list-shape (cadr f)
+                   (replace-identities (cadr cf) (take mappings (if dep? i 0)))
+                   (append (if dep? (take xs i) '()) (map car locals))))
+                 (extend-visible x shape vis)))
              (define result
                (compile-expected inner raw-result
                  (replace-identities core-result mappings) env globals records
@@ -981,14 +981,13 @@
                [(list (or 'Pi 'Π 'Sigma 'Σ) g body)
                 (define fields (groups g s))
                 (define-values (ids env) (abstract-bind (map car fields) locals s))
-                (define nested
-                  (for/list ([field fields] [id ids] [i (in-naturals)])
-                    (like (car field) (list id ': (go (cadr field)
-                                                   (append (filter (lambda (entry) (not (wildcard? (car entry))))
-                                                                   (take (map cons (map car fields) ids) i))
-                                                           locals))))))
-                (if (null? fields) (go body env)
-                    (like s (list head nested (go body env))))]
+                (define-values (rev domain-env)
+                  (for/fold ([rev '()] [scope locals]) ([field fields] [id ids])
+                    (define ty (go (cadr field) scope))
+                    (values (cons (like (car field) (list id ': ty)) rev)
+                            (extend-abstract (car field) id scope))))
+                (if (null? fields) (go body domain-env)
+                    (like s (list head (reverse rev) (go body domain-env))))]
                [(list (or 'lambda 'λ) _ colon _ _ ...)
                 #:when (eq? (keyword colon) ':)
                 (go (typed-lambda-ascription s (map car locals)))]

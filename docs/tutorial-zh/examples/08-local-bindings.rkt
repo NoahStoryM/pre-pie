@@ -41,3 +41,11 @@
 ; A correct ordinary abstract application remains valid.
 (define (ordinary [w : Word]) : Word
   ((λ ([T : Type0]) : (-> T T) (λ (x) x)) Word w))
+
+; Grouped curried abstraction is unary binding in order, even for same names.
+(define repeat : (-> Word Null Null) (λ (x x) x))
+(define (repeat-dependent [A : Type0] [A : Type0] [x : A]) : A x)
+(define (repeat-parallel [x : Word] [z : Word]) : (= Word x x)
+  (let ([x z] [x x]) (refl Word x)))
+(define (repeat-ordered [x : Word] [z : Word]) : (= Word z z)
+  (let* ([x z] [x x]) (refl Word x)))

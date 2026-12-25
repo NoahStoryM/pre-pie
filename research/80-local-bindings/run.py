@@ -6,7 +6,7 @@ from negative_cases import NEG
 HERE=Path(__file__).resolve().parent
 ROOT=HERE.parents[1]
 RACKET=os.environ.get('RACKET','racket')
-POS=('marked','basic','hygiene','equivalent','module-client','sol-macro-twice-reject','sol-shift-eliminators','sol-shift-positive','formal-positive')
+POS=('marked','basic','hygiene','equivalent','module-client','sol-macro-twice-reject','sol-shift-eliminators','sol-shift-positive','formal-positive','binder-equivalences','binder-positive')
 with tempfile.TemporaryDirectory(prefix='prepie80-') as td:
  mount=Path(td);(mount/'pre-pie').symlink_to(ROOT,target_is_directory=True)
  env=os.environ | {'PLTCOLLECTS':str(mount)+os.pathsep,'PREPIE_PRINT_EXPANSION':'1'}
@@ -27,6 +27,7 @@ with tempfile.TemporaryDirectory(prefix='prepie80-') as td:
   assert r.returncode==0 and not r.stderr,(name,audit,r.stdout,r.stderr)
   blocks=re.findall(r'PREPIE_CHECKED_SOURCE_BEGIN\n(.*?)PREPIE_CHECKED_SOURCE_END\n',r.stdout,re.S)
   assert blocks and r.stdout.count('PREPIE_INDEPENDENT_SOURCE_VERIFIED\n')==len(blocks)*audit
+  if name=='binder-positive':assert r.stdout.count('SHADOW_DOMAIN_ONCE\n')==1
   if name=='hygiene':
    assert r.stdout.count('LOCAL_RHS_ONCE\n')==2
    assert r.stdout.count('LOCAL_DEFINITION_ONCE\n')==2
@@ -37,7 +38,7 @@ with tempfile.TemporaryDirectory(prefix='prepie80-') as td:
   for result in pool.map(test,tasks):print(*result,flush=True)
  for n in POS:
   assert (mount/(n+'0.pp')).read_bytes()==(mount/(n+'1.pp')).read_bytes(),n
- r=subprocess.run([RACKET,str(HERE/'compare.rkt'),str(mount/'equivalent1.pp'),str(mount/'marked1.pp')],cwd=ROOT,capture_output=True,text=True,timeout=300)
+ r=subprocess.run([RACKET,str(HERE/'compare.rkt'),str(mount/'equivalent1.pp'),str(mount/'marked1.pp'),str(mount/'binder-equivalences1.pp')],cwd=ROOT,capture_output=True,text=True,timeout=300)
  assert r.returncode==0 and not r.stderr,(r.stdout,r.stderr)
  print(r.stdout,end='')
  r=subprocess.run([RACKET,str(HERE/'sol-raw-witness.rkt')],cwd=ROOT,capture_output=True,text=True,timeout=300)
@@ -49,4 +50,4 @@ with tempfile.TemporaryDirectory(prefix='prepie80-') as td:
  r=subprocess.run([RACKET,str(HERE/'source-boundary.rkt')],cwd=ROOT,capture_output=True,text=True,timeout=300)
  assert r.returncode==0 and not r.stderr and 'SOURCE-MODE boundary:' in r.stdout,(r.stdout,r.stderr)
  print(r.stdout,end='')
- print('PASS local bindings:',len(tasks),'dual mode; 2 exact scoped comparisons')
+ print('PASS local bindings:',len(tasks),'dual mode; 2 earlier exact groups and 10 repeated-binder exact pairs')

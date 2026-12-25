@@ -7,7 +7,7 @@
          "../../private/core.rkt"
          "../../elaborator.rkt")
 (define paths (vector->list (current-command-line-arguments)))
-(unless (= (length paths) 2) (error 'usage "equivalent.pp marked.pp"))
+(unless (= (length paths) 3) (error 'usage "equivalent.pp marked.pp binder-equivalences.pp"))
 (define (read-forms p) (call-with-input-file p (lambda (in) (port->list (lambda (in) (read-syntax p in)) in))))
 (define (check-file file n)
   (define fs (read-forms file))
@@ -27,3 +27,11 @@
   (same! (binding-type e) (binding-type (car ms)) 'marked-type)
   (same! (binding-body e) (binding-body (car ms)) 'marked-body))
 (displayln "EXACT 3 Marked scoped type+body")
+
+(define-values (bsig bs) (check-file (caddr paths) 20))
+(for ([i (in-range 0 20 2)])
+  (define a (list-ref bs i))
+  (define b (list-ref bs (add1 i)))
+  (same! (binding-type a) (binding-type b) (list 'repeated-binder-type i))
+  (same! (binding-body a) (binding-body b) (list 'repeated-binder-body i)))
+(displayln "EXACT 10 repeated-binder scoped grouped/nested/renamed pairs")

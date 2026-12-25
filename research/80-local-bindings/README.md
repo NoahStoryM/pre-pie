@@ -15,7 +15,7 @@
   (id x))
 ```
 
-- `(let ([x rhs] [y : Type rhs] ...) body ...)` 并行：每个 RHS 及其类型标注在进入该组前的环境综合/检查。同组具名重复拒绝；同名外层绑定仍可在 RHS/类型中引用。
+- `(let ([x rhs] [y : Type rhs] ...) body ...)` 并行：每个 RHS 及其类型标注在进入该组前的环境综合/检查。同组具名允许重复，正文取最新绑定；所有 RHS/标注仍见旧环境，所以同名外层绑定仍可引用。
 - `let*` 为顺序组，每次扩展一个透明局部定义；后续 RHS 及其类型可依赖先前定义，同名允许顺序遮蔽。两种形式均允许零绑定、重复匿名 `_`（每个 RHS 仍检查；在数学表达式中引用 `_` 拒绝）。
 - 内部 `define x rhs`、`define x : T rhs`、带类型局部函数头、相邻独立签名 `(: f T)` 后的 `(define (f x) ...)` 经同一顺序机制。仅前导定义与末尾单个数学表达式；局部定义非递归，同一正文块的普通具名 define 禁止重复，允许嵌套块及外层合法遮蔽；前向引用不可获得新绑定，明确有外层同名时 RHS 仍见旧绑定。独立签名 (: _ T) 禁止，内联匿名定义仍检查。普通 define 重复门不扩张为对旧 match-define 模式字段遮蔽的新禁止。**不同于 Racket 的内部定义相互可见/递归规则。** 不引入 named let、letrec、局部宏/记录声明或一般递归。
 - 可省略绑定类型当且仅当 RHS 能综合；已有 `ann`、typed λ、应用及变量等可综合，裸 λ 与 pack 未提供自身类型时拒绝（即便无使用），有显式 RHS 期待类型时通过。结果 `: B` 可省略：在有外层期待类型时按其检查正文，否则正文需能综合。不尝试从后续使用反推 RHS 类型。
@@ -77,9 +77,20 @@ budget.rkt 用有限重复引用函数链显示 erased-Core 节点数：depth1=2
 
 原 #83 历史候选的 Sol 独立隔离归档 `PrePie-80-Sol-Candidate-Review.zip` SHA-256 `4ae8391a36f2022d5a09459134006f6a5df63cc9c7b81be3d3cb1e0a55234ddd`，锁定 #83 原研究最终 surface SHA `dcb1551bc8788a524483d91a356f46c0d73a004c5d34cd4e50c5a5d1bcd15113`。实际 CS8.16 双模16/16（每模5正、2语义拒绝、1大类型 formation 明确限制），原始 macro twice 反例从两次改为恰一次，带 compile-time seen? 的原误拒绝转通过；多层 λ/Π/J/split 的 de Bruijn 弱化、opaque body 与独立重检通过，抽象 match-define 与错误无用 RHS 仍拒。其四件简洁 fixture 已单独纳入本目录 `sol-*.rkt`，除 raw-witness 的相对 import 路径改为本目录外原样，来源为上述独立归档。精确 witness `Lam(App(Lam(Var 1),Var 0))`，归约 `Lam(Var 0)`，原始 RHS 必留。进一步通过不代表一般保型证明或正式合入授权。
 
-## 正式迁移本地第一轮验收（CS8.16）
+## 历史正式迁移第一轮验收（CS8.16，旧同组禁重裁决）
 
 - 原 #83 68/68 与 Sol 16/16 历史记录单独保留；本迁移新 suite 86/86，2组 exact，Sol exact unused-RHS witness，成本深度1/4/8=25/271/4583、预算0无判断；显式 source-mode 边界通过。中文教程 40/40 源+独立重检。
 - mode-off 旧/新引擎的 13 个 exact/行为比较通过；反应用审计恢复旧 check SHA 5c748756267ea878945cf62bb2651cc22d49b9dd8703ded709e0b7cc5da39f10 及原 producer SHA b7dc105f6caf73196602b093129ae1386a1f0605ae3f4262db0d2cb791bb87a4。
 - 旧 constructions/pair-interface 各52、Type0/match 各36、module64+4 cold、typed λ80+6 exact、core156、boundary29、CLI、kernel46+30、ordinary API 与35/30声明的 typed-math 原始重放均本地CS8.16通过。完整历史重放、正式 Racket9.3 CI 仍作为草稿验收，不把上述有限运行当作一般数学证明或合入授权。
-- 当前正式源码摘要：surface 80b3d8d892eb1e75dd39f085ac4bab696c37847221b89c1cacea8c8228d06c95；source-locals 6f2e3f7b7065a51002912ea399d48746748ed8cec57deaa34a7e7dba326facdd；check 54a849b6372c693a81d18fba785fffd2b2c0980a0a1e4f911f5d30571cd4997e；evidence-source 8cbb8fe593fc38ee5454efacc8860bf9b6ba7836fdf38cd05b0826e22b54c251；elaborator fe87f7a8ea6fb43f83a7ec8d0c1ac78705d9daa707ce185c0475be1a0a255fa8。本次86双模日志SHA 4e9c6a27133839c10103cd9bf50f3c7964655f191c78d40a7cba86f0a659d984。教程日志SHA aa6587c1bbd7d38ba94ccc13b827770294eb3f5429b342150df5dd7ac0e079bd。
+- 旧禁重规则正式历史候选 #87 初始 HEAD 2118a19a、tree 180cc9249 的源码摘要：surface 80b3d8d892eb1e75dd39f085ac4bab696c37847221b89c1cacea8c8228d06c95；source-locals 6f2e3f7b7065a51002912ea399d48746748ed8cec57deaa34a7e7dba326facdd；check 54a849b6372c693a81d18fba785fffd2b2c0980a0a1e4f911f5d30571cd4997e；evidence-source 8cbb8fe593fc38ee5454efacc8860bf9b6ba7836fdf38cd05b0826e22b54c251；elaborator fe87f7a8ea6fb43f83a7ec8d0c1ac78705d9daa707ce185c0475be1a0a255fa8。本次86双模日志SHA 4e9c6a27133839c10103cd9bf50f3c7964655f191c78d40a7cba86f0a659d984。教程日志SHA aa6587c1bbd7d38ba94ccc13b827770294eb3f5429b342150df5dd7ac0e079bd。
+
+
+## 最新同组遮蔽裁决
+
+在 #87 初始候选（2118a19a）验收后，维护者替换了旧同组禁止重名的规则。原载体与原反例保存在该历史提交。Base lambda/Pi/Sigma/let/let* 的每个绑定槽独立新鲜化，按顺序建立词法环境；后继依赖域仅见先前 binders 中最新同名者。并行 let 的全部 RHS 与自身标注仍见旧外围环境，正文取最后绑定；let* 后续 RHS 则见前序最新绑定。匹配可见 List 形状缓存以真实最近的名称身份为准，后绑定不可见形状也须隐藏先前缓存；已编译的先前域身份不被后来同名捕获。
+
+普通作用域的同名顺序不扩散至普通内部 define 重复门、Record 字段、模式或显式 split/J motive。旧 raw 核心语法的 distinct 约束不改，Base 用真实新鲜 canonical IDs 派生多元组为一元槽。三个原拒绝 fixture 均在新规则下明确转正（构造 ordinary-duplicate、typed-lambda duplicate/nested-head-duplicate），不会静默删除原证据。没有立即应用特化。
+
+binder-equivalences.rkt 比较10组 grouped/nested/renamed exact scoped Core；binder-positive.rkt 检查 partial application、Pi/Sigma近绑定、并行/顺序同名 RHS、宏卫生/once、visible-List shape；独立反例检查最近绑定不正确的 proof/type、旧模式/record/motive重名仍拒。
+
+同组遮蔽 revision 最终本地 CS8.16：108/108 双模式；2 组既有 exact scoped 对照及10组新 repeated-binder exact 对照（含 Σ 的第二同名域、ann binder 与 λ 不同名字）；Sol unused exact witness、成本25/271/4583及 budget0 拒无判断、source-mode 边界仍过。日志 SHA256 0b9d77395e9beaabc800fd0bc8f689411f4ea52d98ac310189575a65718bb3d6。构造原52次（6正20反）、typed λ原80次（11正29反及6 exact）、显式积52、Type0 36、match36、module64与4 cold、教程40均重新通过。旧 source-mode off 引擎、核心、正规化器、独立重检及显式 source mode hooks 与初始#87字节相同；旧精确预算31,542,480和41,558,084各通过、一差无判断。最终 surface SHA256 2588a4ee2328a776ccda2ddcd2eb62344b31b1e8ce33588d42d2d0e031b33ac5。不改变未裁决的立即应用策略。

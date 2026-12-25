@@ -57,7 +57,7 @@
    受检 typeof 不可将这当合法类型查询。没有预期类型的 λ、Σ 引入不能
    只凭元数决定类型；大类型形成不能偷渡为 Type0（核心 U）的居民。
    [#80](https://github.com/NoahStoryM/pre-pie/issues/80) 的透明非递归 let/let*/内部定义已有裁决，[#83](https://github.com/NoahStoryM/pre-pie/pull/83) 保留隔离原型；当前开发迁移见[边界与验收](../research/80-local-bindings/README.md)，未直接合并研究。
-   [#65](https://github.com/NoahStoryM/pre-pie/issues/65) 的立即应用特化、普通抽象同组重名仍保留独立裁决；`_` 匿名位置与 list 前缀顺序遮蔽的已裁决规则不外推。
+   [#65](https://github.com/NoahStoryM/pre-pie/issues/65) 的立即应用特化仍保留独立裁决；普通 λ/Π/Σ/let/let* 同组重名已由最新裁决允许按顺序遮蔽；`_` 匿名位置与 list 前缀顺序遮蔽的已裁决规则不外推。
    先明确数学语义、作用域和可判定的保守拒绝边界，优先普通定义与 Racket 派生；
    不引入 Kernel typeof 或其他未批准功能。
 2. **模块和宏的抽象屏障。** 在现有 require/provide、rename/re-export、
