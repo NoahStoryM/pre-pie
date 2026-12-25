@@ -12,9 +12,9 @@ NEG={
     "anonymous-list-prefix": ('(define-syntax-rule (_ x) x)\n(define (bad [x : Word]) : (List Word) (list Word (_ x)))', 'anonymous binding'),
     "anonymous-argument": ('(define bad : Word ((λ ([_ : Word] [x : Word]) : Word x) null null))', 'type mismatch'),
     "ordinary-duplicate": ('(define bad (λ ([a : Word] [a : Word]) : Word a))', 'invalid or duplicate mathematical binders'),
-    "bad-family": ('(define (bad [a : Word]) : (Pair Word Word) (cons Word a (λ (x) U) Word))', 'U is a large type'),
-    "large-domain": ('(define bad : (Σ ([A : U]) A) (cons U Word (λ (T) T) null))', 'U is a large type'),
-    "bad-tail": ('(define (bad [a : Word]) : (Σ ([x : Word]) (= Word x x)) (cons Word a (λ (x) (= Word x x)) null))', 'type mismatch'),
+    "bad-family": ('(define (bad [a : Word]) : (Pair Word Word) (cons* Word a (λ (x) U) Word))', 'U is a large type'),
+    "large-domain": ('(define bad : (Σ ([A : U]) A) (cons* U Word (λ (T) T) null))', 'U is a large type'),
+    "bad-tail": ('(define (bad [a : Word]) : (Σ ([x : Word]) (= Word x x)) (cons* Word a (λ (x) (= Word x x)) null))', 'type mismatch'),
     "old-cons": ('(define (bad [a : Word]) : (Pair Word Word) (cons a a))', 'type mismatch'),
     "wrong-shadow": ('(define (bad [a : Word]) : (Σ ([x : Word] [y : Word]) (= Word x x)) (list* Word a Word a (= Word a a) (refl Word a)))', 'type mismatch'),
     "generated-null-is-not-anchor": ('(define bad : (Σ ([N : U]) N) (list* U (List) Null null))', 'type mismatch'),
@@ -24,7 +24,7 @@ NEG={
     "bad-star-arity": ('(define bad : Null (list*))', 'explicit tail'),
     "bad-type-star": ('(define bad : U (List*))', 'expected at least the tail type'),
     "non-first-class-list": ('(define bad : Null list)', 'unbound mathematical name'),
-    "pack-synthesis": ('(define (bad [a : Word]) : Word (car (pack a a)))', 'pack needs a Sigma type'),
+    "pack-synthesis": ('(define (bad [a : Word]) : Word (split (pack a a) (z Word) ((x y) x)))', 'pack needs a Sigma type'),
     "legacy-let": ('(define (bad [x : Word]) : Word (let ([y x]) y))', 'unbound mathematical name'),
 }
 with tempfile.TemporaryDirectory(prefix="prepie-constructions-") as td:
