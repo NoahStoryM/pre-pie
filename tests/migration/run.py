@@ -276,6 +276,8 @@ with tempfile.TemporaryDirectory(prefix="pre-pie-migration-") as temp:
     elif args.group=="surface":
         run("local-bindings-p0", ["python3",ROOT/"research/80-local-bindings/run.py"],
             env=formal_env,required=("PASS local bindings:",),timeout=600)
+        run("local-ssa", ["python3",HERE/"ssa-local/run.py"],
+            env=formal_env,required=("PASS formal SSA:",),timeout=900)
         run("base-construction-migration", ["python3",HERE/"constructions/run.py"],
             env=formal_env,required=("PASS Base construction:",),timeout=600)
         run("explicit-pair-api", ["python3",HERE/"pair-interface/run.py"],
@@ -292,6 +294,9 @@ with tempfile.TemporaryDirectory(prefix="pre-pie-migration-") as temp:
             ["python3",HERE/"record-schema/run.py","--racket",racket,
              "--output",out/"record-schema","--jobs","2"],
             env=formal_env,required=("PASS Record schema",),timeout=900)
+        run("record-schema-local-ssa-interaction",
+            ["python3",HERE/"record-ssa/run.py"],
+            env=formal_env,required=("PASS integrated Record/SSA:",),timeout=600)
         # Both modern fixtures and negative examples are now written with
         # Type0. The old reference language must see its original U tokens,
         # never the candidate spelling. Reverse only audited lines in copies.
