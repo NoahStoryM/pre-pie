@@ -261,6 +261,10 @@ with tempfile.TemporaryDirectory(prefix="pre-pie-migration-") as temp:
             env=formal_env,required=("PASS module bindings:",),timeout=600)
         run("typed-lambda-orthogonality", ["python3",HERE/"typed-lambda/run.py"],
             env=formal_env,required=("PASS typed lambda:",),timeout=600)
+        run("record-schema-cross-module-research",
+            ["python3",ROOT/"research/experiments/record-schema-cross-module/run.py",
+             "--racket",racket,"--output",out/"record-schema-research","--jobs","2"],
+            env=formal_env,required=("PASS Record schema",),timeout=900)
         # Both modern fixtures and negative examples are now written with
         # Type0. The old reference language must see its original U tokens,
         # never the candidate spelling. Reverse only audited lines in copies.
@@ -331,6 +335,18 @@ with tempfile.TemporaryDirectory(prefix="pre-pie-migration-") as temp:
             run("history-original-negative-"+rel,[racket,src],env=collect_env(old_collection),
                 reject=diagnostic,source=src)
             src=migrated/"negative"/rel
+            if rel == "schema-export.rkt":
+                # Isolated research delta, not a change to the frozen reference:
+                # its exact old source still rejected above. The candidate now
+                # allows exporting a declared structural Record schema.
+                # Keep the historical fixture, check both actual source modes,
+                # then independently replay the exact accepted closure.
+                assert diagnostic == "provided identifier is not defined or required"
+                ordinary = trace("history-schema-export-candidate",src,formal_env)
+                audited = trace("history-schema-export-candidate-audit",src,formal_env,audit=True)
+                compare("history-schema-export-candidate-source-audit",ordinary,audited)
+                independent_replay("history-schema-export-candidate",audited)
+                continue
             run("history-negative-"+rel,[racket,src],env=formal_env | {"PREPIE_VERIFY_SOURCE":"1"},
                 reject=public_diagnostic(diagnostic),source=src)
     elif args.group=="math":
@@ -344,7 +360,11 @@ with tempfile.TemporaryDirectory(prefix="pre-pie-migration-") as temp:
         ctp=trace("ctp-client-formal",migrated/"ctp/client.rkt",formal_env,audit=True)
         independent_replay("ctp-client",ctp)
     elif args.group=="docs":
-        run("tutorial-formal",["python3",ROOT/"docs/tutorial-zh/run.py","--recheck"],env=formal_env,timeout=600)
+        # The tutorial remains the frozen formal language description. Only
+        # the research candidate's explicit schema-export transition is new.
+        run("tutorial-formal-with-schema-candidate-delta",
+            ["python3",ROOT/"docs/tutorial-zh/run.py","--recheck","--record-schema-candidate"],
+            env=formal_env,required=("PASS candidate delta: 15-schema-export.rkt",),timeout=600)
         # The pre-existing questions are tested under their own old/new
         # research collections, not substituted for the formal tutorial.
         run("questions-historical",["python3",ref/"docs/questions-zh/examples/check.py"],cwd=ref,timeout=300)

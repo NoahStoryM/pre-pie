@@ -12,6 +12,8 @@ RACKET = os.environ.get("RACKET", "racket")
 PARSER = argparse.ArgumentParser(description=__doc__)
 PARSER.add_argument("--recheck", action="store_true",
                     help="run the same modules through Base source check plus independent verifier")
+PARSER.add_argument("--record-schema-candidate", action="store_true",
+                    help="explicit #85 research-only transition: old schema-export negative becomes accepted")
 ARGS = PARSER.parse_args()
 POS = [HERE/"examples"/name for name in [
     "01-functions.rkt", "02-products.rkt", "03-records.rkt",
@@ -75,12 +77,26 @@ with tempfile.TemporaryDirectory(prefix="prepie-tutorial-stage1-") as td:
         print("PASS", rel, flush=True)
     for rel, expected in NEG.items():
         r = run(HERE/"examples/negative"/rel)
+        if ARGS.record_schema_candidate and rel == "15-schema-export.rkt":
+            # Preserve the old tutorial fixture and its default expectation.
+            # This explicit candidate mode checks the newly accepted source,
+            # rather than silently skipping or rewriting the frozen negative.
+            assert expected == "provided identifier is not defined or required"
+            assert r.returncode == 0 and not r.stderr, (rel, r.stdout, r.stderr)
+            if ARGS.recheck:
+                traces = r.stdout.count("PREPIE_CHECKED_SOURCE_BEGIN\n")
+                assert traces > 0 and r.stdout.count("PREPIE_INDEPENDENT_SOURCE_VERIFIED\n") == traces
+                assert r.stdout.count("PREPIE_CHECKED_SOURCE_END\n") == traces
+            print("PASS candidate delta: 15-schema-export.rkt (old rejection becomes acceptance)", flush=True)
+            continue
         assert r.returncode != 0 and expected in r.stderr, (rel, r.stdout, r.stderr)
         assert "budget exhausted" not in r.stderr, r.stderr
         assert re.search(re.escape(rel) + r":\d+:\d+:", r.stderr), r.stderr
         print("PASS negative/" + rel + " [" + expected + "; source location]", flush=True)
 
-print(f"{len(POS)} positive modules + {len(snippets)} README modules + {len(NEG)} negative = "
-      f"{len(POS)+len(snippets)+len(NEG)} instantiation checks passed"
+transition_count = int(ARGS.record_schema_candidate)
+print(f"{len(POS)} positive modules + {len(snippets)} README modules + {len(NEG)-transition_count} negative"
+      + (f" + {transition_count} explicit research delta" if transition_count else "")
+      + f" = {len(POS)+len(snippets)+len(NEG)} instantiation checks passed"
       + ("; source and independent verifier (all checked closures)" if ARGS.recheck else "; source check"),
       flush=True)

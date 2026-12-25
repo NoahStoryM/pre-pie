@@ -132,6 +132,10 @@
     #:property prop:procedure
     (lambda (self stx)
       (raise-syntax-error 'pre-pie "mathematical binding is not a host expression" stx)))
+  (struct record-constructor math-binding (schema-id))
+  (struct exported-schema (payload)
+    #:property prop:procedure (lambda (self stx)
+      (raise-syntax-error 'pre-pie "record schema is not a host expression" stx)))
   (define (binding-value id)
     (and (identifier? id) (syntax-local-value id (lambda () #f))))
   (define (math-slot id)
@@ -356,8 +360,14 @@
                         (format "~a-~a" (syntax-e ctor) (syntax-e label))))))
        (values ctor name fields accessors)]
       [_ (raise-syntax-error 'pre-pie "expected (record constructor ([field : type] ...) #:type-name Type)" f)]))
+  (define discover-schema (make-parameter (lambda (id) #f)))
+  (define (schema-by-name id records)
+    (or (global-ref id records) ((discover-schema) id)))
   (define (schema-by-ctor id records)
-    (for/or ([p records]) (and (free-identifier=? id (schema-ctor (cdr p))) (cdr p))))
+    (or (for/or ([p records]) (and (free-identifier=? id (schema-ctor (cdr p))) (cdr p)))
+        (let ([binding (binding-value id)])
+          (and (record-constructor? binding)
+               ((discover-schema) (record-constructor-schema-id binding))))))
   (define (namespace-ref x globals records)
     (or (eq? (syntax-e x) '_) (global-ref x globals) (global-ref x records)))
   (define (replace-identities stx mapping)
@@ -703,7 +713,7 @@
            (and (not (local-ref op locals)) (not (global-ref op globals))
                 (not (keyword op)) (not (list-mode op))
                 (binding-value op)))
-         (if (and (procedure? tr) (not (math-binding? tr)))
+         (if (and (procedure? tr) (not (math-binding? tr)) (not (exported-schema? tr)))
              (outer-expand (syntax-local-apply-transformer tr op 'expression #f t) (sub1 left)) t)]
         [_ t]))
     (define (compile-list args mode)
@@ -748,7 +758,7 @@
          (raise-syntax-error 'pre-pie "private proof introduction" s))
        (or (let ([v (or (local-ref s locals) (global-ref s globals))])
              (and v (like s (syntax-e v))))
-           (let ([r (global-ref s records)]) (and r (schema-shape r)))
+           (let ([r (schema-by-name s records)]) (and r (schema-shape r)))
            (let ([v ((discover) s)]) (and v (like s (syntax-e v))))
            (let ([tag (keyword s)]) (and (memq tag atoms) (like s tag)))
            (raise-syntax-error 'pre-pie
@@ -781,7 +791,8 @@
             [(and (identifier? op) (not (local-ref op locals)) (not (global-ref op globals))
                   (list-mode op))
              (compile-list rest (list-mode op))]
-            [(and (procedure? transformer) (not (math-binding? transformer)))
+            [(and (procedure? transformer) (not (math-binding? transformer))
+                  (not (exported-schema? transformer)))
              (go (syntax-local-apply-transformer transformer op 'expression #f s))]
             [else
              (match (cons head rest)
@@ -820,7 +831,8 @@
                            [_ (raise-syntax-error 'pre-pie "bad split branch" s branch)])]))
                 (like s (list head (go p) (like motive (append ids (list (go (last mm) env)))) b))]
                [(list (or 'Record 'make-record 'make-record/named 'get 'split-record 'with-record) name args ...)
-                (define schema (or (and (identifier? name) (global-ref name records))
+                (define schema (or (and (identifier? name) (not (local-ref name locals))
+                                        (not (global-ref name globals)) (schema-by-name name records))
                                    (raise-syntax-error 'pre-pie "unknown record" s name)))
                 ;; Schema stores a scoped expansion in the definition context.
                 (define labels (schema-labels schema))
@@ -905,21 +917,47 @@
 
 (define-syntax (checked-body stx)
   (syntax-case stx ()
-    [(_ (module-term ...) form ...)
+    [(_ bundle (module-term ...) form ...)
      (let ()
        (define declared (syntax->list #'(module-term ...)))
        (define globals '())
        (define demanded '())
+       (define (demand-slot rt hint)
+         (or (for/or ([p demanded])
+               (and (free-identifier=? rt (car p)) (cdr p)))
+             (let ([key (fresh hint)])
+               (set! demanded (append demanded (list (cons rt key))))
+               key)))
        (define (demand id)
          (when (ormap (lambda (x) (free-identifier=? x id)) declared)
            (raise-syntax-error 'pre-pie "forward or recursive mathematical declaration" id))
          (define rt (math-slot id))
-         (and rt
-              (or (for/or ([p demanded])
-                    (and (free-identifier=? rt (car p)) (cdr p)))
-                  (let ([key (fresh id)])
-                    (set! demanded (append demanded (list (cons rt key))))
-                    key))))
+         (and rt (demand-slot rt id)))
+       (define (import-schema id)
+         (define b (binding-value id))
+         (and (exported-schema? b)
+              (match (syntax->list (exported-schema-payload b))
+                [(list ctor labels shape ids types refs)
+                 ;; Anchor the provider closure even for a schema-only import.
+                 (demand-slot ctor id)
+                 (define mapping
+                   (for/list ([ref (syntax->list refs)])
+                     (match-define (list old slot) (syntax->list ref))
+                     (cons old (demand-slot slot id))))
+                 ;; Refresh only lexical core names; the compiled shape is never
+                 ;; re-expanded as source or reconstructed by spelling.
+                 (define fresh-map (make-hasheq))
+                 (define (inst t)
+                   (cond [(identifier? t)
+                          (or (for/or ([p mapping])
+                                (and (eq? (syntax-e t) (syntax-e (car p))) (cdr p)))
+                              (and (not (symbol-interned? (syntax-e t)))
+                                   (hash-ref! fresh-map (syntax-e t) (lambda () (fresh t))))
+                              t)]
+                         [(syntax->list t) => (lambda (xs) (like t (map inst xs)))]
+                         [else t]))
+                 (schema id #f (syntax->datum labels) (inst shape)
+                         (map inst (syntax->list ids)) (map inst (syntax->list types)))])))
        ;; Preserve the baseline's internal core library closure order.
        ;; Small product operations are filtered below unless referenced.
        (define builtins (list #'refl #'null-type #'null-value #'pie-pair #'pie-first #'pie-second #'pie-cons #'pie-car #'pie-cdr))
@@ -930,7 +968,7 @@
        (define records '())
        (define out '())
        (define keys '())
-       (parameterize ([discover demand])
+       (parameterize ([discover demand] [discover-schema import-schema])
        (let loop ([fs (syntax->list #'(form ...))])
          (unless (null? fs)
            (define f (car fs))
@@ -1075,12 +1113,43 @@
                    (or (not (ormap (lambda (slot) (free-identifier=? slot (car p))) optional-slots))
                        (mentioned? (cdr p))))
                  demanded))
-       (with-syntax ([(checked-import ...) (map car chosen)]
+       ;; Export frozen core schema data, with all external core names
+       ;; explicitly mapped to their checked runtime slots. No provider macro
+       ;; is run again when this schema is used by a consumer.
+       (define all-refs
+         (append (for/list ([p demanded]) (cons (cdr p) (car p)))
+                 (for/list ([p globals] #:when (math-slot (car p)))
+                   (cons (cdr p) (math-slot (car p))))))
+       (define schema-definitions
+         (for/list ([entry (reverse records)])
+           (define r (cdr entry))
+           (define (used? key)
+             (define (walk t)
+               (cond [(identifier? t) (eq? (syntax-e t) (syntax-e key))]
+                     [(syntax->list t) => (lambda (xs) (ormap walk xs))]
+                     [else #f]))
+             (or (walk (schema-shape r)) (ormap walk (schema-types r))))
+           (define refs
+             (remove-duplicates
+              (filter (lambda (p) (used? (car p))) all-refs)
+              (lambda (a b) (eq? (syntax-e (car a)) (syntax-e (car b))))))
+           (with-syntax ([name (schema-type-name r)]
+                         [payload (like (schema-type-name r)
+                                    (list (math-slot (schema-ctor r))
+                                          (schema-labels r) (schema-shape r)
+                                          (schema-ids r) (schema-types r)
+                                          (map (lambda (p) (list (car p) (cdr p))) refs)))])
+             #'(define-syntax name (exported-schema (quote-syntax payload))))))
+       (with-syntax ([(schema-definition ...) schema-definitions]
+                     [(checked-import ...) (map car chosen)]
                      [(key ...) (reverse keys)]
                      [(import-key ...) (map cdr chosen)]
                      [(normal ...) (reverse out)])
-         #'(initialize (list checked-import ...) '(import-key ...) '(key ...)
-                      (list (quote-syntax normal) ...))))]))
+         #'(begin
+             (define bundle
+               (initialize (list checked-import ...) '(import-key ...) '(key ...)
+                           (list (quote-syntax normal) ...)))
+             schema-definition ...)))]))
 
 (begin-for-syntax
   (define (source-head-name header)
@@ -1161,12 +1230,29 @@
        (define duplicate (check-duplicates exported free-identifier=?))
        (when duplicate
          (raise-syntax-error 'pre-pie "duplicate mathematical binding" stx duplicate))
-       (with-syntax ([(slot ...) (generate-temporaries exported)]
+       (define ctor-schemas
+         (for/list ([t (reverse terms)]
+                    #:when (let ([xs (syntax->list t)])
+                             (and (pair? xs) (eq? (keyword (car xs)) 'record))))
+           (define-values (ctor name _fields _accessors) (record-info t))
+           (cons ctor name)))
+       (define slots (generate-temporaries exported))
+       (define bindings
+         (for/list ([id exported] [slot slots])
+           (define record-entry (for/or ([p ctor-schemas])
+                                  (and (free-identifier=? (car p) id) p)))
+           (with-syntax ([term-id id] [slot slot])
+             (if record-entry
+                 (with-syntax ([schema-id (cdr record-entry)])
+                   #'(define-syntax term-id
+                       (record-constructor (quote-syntax slot) (quote-syntax schema-id))))
+                 #'(define-syntax term-id (math-binding (quote-syntax slot)))))))
+       (with-syntax ([(slot ...) slots] [(binding ...) bindings]
                      [(form ...) (reverse terms)] [(term-id ...) exported]
                      [(index ...) (range (length exported))])
          #'(begin
-             (define-syntax term-id (math-binding (quote-syntax slot))) ...
-             (define checked-bundle (checked-body (term-id ...) form ...))
+             binding ...
+             (checked-body checked-bundle (term-id ...) form ...)
              (define-values (slot) (list-ref checked-bundle index)) ...)))]))
 
 (define-syntax (pie-module-begin stx)
