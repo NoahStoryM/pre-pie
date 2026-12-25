@@ -1,14 +1,5 @@
 #lang pre-pie
 (require pre-pie/math)
-(imports transport sym trans cong dependent-cong
-         unit-contract unit-elim null-contract
-         pair-swap pair-swap-involutive pair-assoc-left pair-assoc-right
-         pair-assoc-left-right pair-assoc-right-left
-         pair-unit-left-intro pair-unit-left-elim
-         pair-unit-left-intro-elim pair-unit-left-elim-intro
-         pair-unit-right-intro pair-unit-right-elim
-         pair-unit-right-intro-elim pair-unit-right-elim-intro)
-
 ; Actual checked clients of ordinary library definitions.
 (define (back [a : Word] [b : Word] [p : (= Word a b)]) : (= Word b a)
   (sym Word a b p))

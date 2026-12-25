@@ -18,3 +18,25 @@ The source corpus includes #61's pinned nine positive/31 negative original fixtu
 The tutorial runner tests the actual candidate collection and all positive/negative code examples. The historical questions are retained under their own real old/new research collections and are not used to claim new formal documentation. No new universe, equality rule, normalization algorithm or runtime construct is tested as a newly implemented language feature.
 
 The construction suite (`tests/migration/constructions/run.py`) exercises public explicit ordinary cons/car/cdr and dependent cons*/car*/cdr* as checked ordinary functions and large checking-only pack, list*/list explicit and synthetic tails, sequential repeated identities, native macros evaluated once, cross-module aliases, and anonymous binder/refusal cases. The internally generated Null tail is protected in both arrow directions (it is neither an abstractable occurrence nor an anchor); explicit user occurrences are ordinary. Historical scoped equality uses the exact full closure. Unused automatic product-function imports may be omitted before source assembly; explicit or used dependencies are retained and checked. The pinned history stays byte-identical; only disposable fixture copies translate legacy projections to explicit Split motives to preserve exact scoped comparison. Raw `.pp` and the pinned kernel syntax are unchanged; no Base compatibility fallback remains.
+
+### Native module binding migration (G1)
+
+The maintained language, examples and math library use native require/provide;
+the former imports directive is deliberately rejected. Mathematical definitions
+carry opaque phase-1 term markers pointing to hidden phase-0 checked slots.
+The marker is neither a certificate nor permission to bypass the original
+source checker or its independent rechecker. Native aliases/reexports preserve
+slot identity; copied authentic term markers still denote that same term.
+Mathematical syntax keywords and separators use lexical free-identifier identity,
+not transformer payload or spelling. An ordinary Racket macro imports Pre-Pie
+syntax explicitly (e.g. pp:lambda, pp:Word, pp::). G1 retains the whole demanded
+provider units; native requires still instantiate their imported modules.
+The fixture runner verifies both modes, reserved-name and scope collisions,
+ordinary host values, intentional top-level directive limitations, and actual
+cold execution of compiled positive and invalid-provider cases.
+
+Historical reference fixtures retain their old explicit registrations. Only
+temporary candidate copies strip the two exact counted historical imports
+directives; the maintained client uses require directly, while its temporary
+reference copy restores the original imports registration. No declarations are
+filtered from exact scoped comparisons.

@@ -202,7 +202,7 @@ python3 docs/tutorial-zh/run.py --recheck
 
 完整文件：[provider](examples/05-provider.rkt)、[facade](examples/05-facade.rkt)、[client](examples/05-client.rkt)。
 
-Racket 的 `require/provide` 管理原生绑定；`imports` 指明允许进入数学语言的已检查来源。例如 provider 的生成构造器/投影都是普通函数，可导出和重命名；当前**不能直接导出 Record schema 本身**，客户端可用结构等价的本地 schema 或显式 Σ 类型。重命名保留已检查的来源身份，不按拼写猜类型。
+Racket 的 `require/provide` 管理原生绑定；数学源码默认自动识别经由原生绑定引用的数学定义。例如 provider 的生成构造器/投影都是普通函数，可导出和重命名；当前**不能直接导出 Record schema 本身**，客户端可用结构等价的本地 schema 或显式 Σ 类型。重命名保留已检查的来源身份，不按拼写猜类型。
 
 透明 `define` 可以在正规化时展开；`define-opaque` 先检查正文，再在外部隐藏其正文。provider 的例子：
 
@@ -214,7 +214,7 @@ Racket 的 `require/provide` 管理原生绑定；`imports` 指明允许进入�
 (match-define (marked token-A token-x token-proof) token)
 ```
 
-顶层 match-define 先检查隐藏的整个值，再定义透明投影绑定。即使内部字段类型是 Word→Word、字段值是恒等函数，客户端仍只能使用抽象的 token-A、token-x 和已检查的 token-proof，不能擅自揭开 token。文件另有真实 Racket 卫生宏 `retain`，证明它不会捕获调用者变量。宏产生的数学项仍要通过同一可信检查。当前实现不是通用模块签名、名义 Struct、生成式抽象类型或宿主代码沙箱。
+顶层 match-define 先检查隐藏的整个值，再定义透明投影绑定。即使内部字段类型是 Word→Word、字段值是恒等函数，客户端仍只能使用抽象的 token-A、token-x 和已检查的 token-proof，不能擅自揭开 token。文件另有真实 Racket 卫生宏 `retain`，证明它不会捕获调用者变量。宏产生的数学项仍要通过同一可信检查。目前默认数学语法本身是原生卫生绑定（U、Word、λ、Π 等）。在普通 Racket 模块定义数学宏时，可用 (require (prefix-in pp: pre-pie/base)) 并在模板中写 pp:lambda、pp:Word、pp::；这与 Racket 自身的 lambda 不同。仍不支持任意顶层宏和任意宿主指令别名。当前实现不是通用模块签名、名义 Struct、生成式抽象类型或宿主代码沙箱。
 
 ## 6. 直接导入普通数学库
 
@@ -223,7 +223,6 @@ Racket 的 `require/provide` 管理原生绑定；`imports` 指明允许进入�
 ```racket
 #lang pre-pie
 (require pre-pie/math)
-(imports sym pair-swap pair-swap-involutive)
 
 (define (back [a : Word] [b : Word] [p : (= Word a b)])
   : (= Word b a)
@@ -236,7 +235,7 @@ Racket 的 `require/provide` 管理原生绑定；`imports` 指明允许进入�
   (pair-swap-involutive Word (-> Word Word) p))
 ```
 
-`require` 由 Racket 引入绑定，`imports` 允许这些已检查的数学来源进入当前模块；按需导入，不自动把所有库名放进用户的数学命名空间。还可以细分：
+`require` 由 Racket 引入绑定，数学位置按实际引用的数学定义关联检查。当前消费者保留整个相关提供者的检查单元；未引用的来源不加入其数学闭包，但 Racket 仍会实例化 require 的模块。可用 only-in / except-in / rename-in / prefix-in 控制命名空间。还可以细分：
 
 - `pre-pie/math/identity`：transport、sym、trans、cong、dependent-cong。
 - `pre-pie/math/unit`：unit-elim、unit-contract（同义透明别名 null-contract）。Null/null 仍由 Base 提供同一个来源；unit-elim 接受小类型值的 motive。

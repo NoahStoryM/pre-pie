@@ -3,8 +3,34 @@
          (only-in "../elaborator.rkt" check-source verify-source)
          (for-syntax racket/base racket/list racket/match syntax/apply-transformer))
 (provide (rename-out [pie-module-begin #%module-begin])
-         require provide rename-in rename-out prefix-in only-in all-from-out submod file
-         define-syntax-rule refl
+         require provide rename-in rename-out prefix-in only-in except-in all-from-out submod file for-syntax
+         define-syntax define-syntax-rule refl
+         (rename-out
+                     [kw-u U]
+                     [kw-word Word]
+                     [kw-pi Pi] [kw-pi Π]
+                     [kw-sigma Sigma] [kw-sigma Σ]
+                     [kw-lambda lambda] [kw-lambda λ]
+                     [kw-j J]
+                     [kw-split split]
+                     [kw-pair Pair]
+                     [kw-pack pack]
+                     [kw-id Id]
+                     [kw-eq =]
+                     [kw-arrow ->] [kw-arrow →]
+                     [kw-ann ann]
+                     [kw-record-op Record]
+                     [kw-make-record make-record]
+                     [kw-make-record-named make-record/named]
+                     [kw-get get]
+                     [kw-split-record split-record]
+                     [kw-with-record with-record]
+                     [kw-match match]
+                     [kw-match-define match-define]
+                     [kw-record record]
+                     [kw-define define]
+                     [kw-opaque define-opaque]
+                     [kw-colon :])
          (rename-out [null-type Null] [null-value null]
                      [pie-List List] [pie-List* List*] [pie-list list] [pie-list* list*]
                      [pie-pair cons*] [pie-first car*] [pie-second cdr*]
@@ -63,8 +89,92 @@
 
 ;; Only this checked implementation uses the kernel's private introduction.
 ;; The public binding is an ordinary, transparent checked term descriptor.
+(begin-for-syntax
+  (struct math-binding (rt-id)
+    #:property prop:procedure
+    (lambda (self stx)
+      (raise-syntax-error 'pre-pie "mathematical binding is not a host expression" stx)))
+  (define (binding-value id)
+    (and (identifier? id) (syntax-local-value id (lambda () #f))))
+  (define (math-slot id)
+    (define obj (binding-value id))
+    (and (math-binding? obj) (math-binding-rt-id obj)))
+  (struct math-syntax (tag)
+    #:property prop:procedure
+    (lambda (self stx)
+      (raise-syntax-error 'pre-pie "mathematical syntax is not a host expression" stx)))
+  ;; Intrinsic surface syntax is identified by its native lexical binding,
+  ;; not by its external spelling. Neither marker is a proof certificate.
+  (define native-keywords
+    (list (cons #'kw-u 'U)
+               (cons #'kw-word 'Word)
+               (cons #'kw-pi 'Pi)
+               (cons #'kw-sigma 'Sigma)
+               (cons #'kw-lambda 'lambda)
+               (cons #'kw-j 'J)
+               (cons #'kw-split 'split)
+               (cons #'kw-pair 'Pair)
+               (cons #'kw-pack 'pack)
+               (cons #'kw-id 'Id)
+               (cons #'kw-eq '=)
+               (cons #'kw-arrow '->)
+               (cons #'kw-ann 'ann)
+               (cons #'kw-record-op 'Record)
+               (cons #'kw-make-record 'make-record)
+               (cons #'kw-make-record-named 'make-record/named)
+               (cons #'kw-get 'get)
+               (cons #'kw-split-record 'split-record)
+               (cons #'kw-with-record 'with-record)
+               (cons #'kw-match 'match)
+               (cons #'kw-match-define 'match-define)
+               (cons #'kw-record 'record)
+               (cons #'kw-define 'define)
+               (cons #'kw-opaque 'define-opaque)
+               (cons #'kw-colon ':)))
+  (define (keyword id)
+    (and (identifier? id)
+         (for/or ([p native-keywords])
+           (and (free-identifier=? id (car p)) (cdr p)))))
+  (define (native-directive? id)
+    (and (identifier? id)
+         (ormap (lambda (h) (free-identifier=? id h))
+                (list #'require #'provide #'define-syntax #'define-syntax-rule)))))
+(define-syntax kw-u (math-syntax 'U))
+(define-syntax kw-word (math-syntax 'Word))
+(define-syntax kw-pi (math-syntax 'Pi))
+(define-syntax kw-sigma (math-syntax 'Sigma))
+(define-syntax kw-lambda (math-syntax 'lambda))
+(define-syntax kw-j (math-syntax 'J))
+(define-syntax kw-split (math-syntax 'split))
+(define-syntax kw-pair (math-syntax 'Pair))
+(define-syntax kw-pack (math-syntax 'pack))
+(define-syntax kw-id (math-syntax 'Id))
+(define-syntax kw-eq (math-syntax '=))
+(define-syntax kw-arrow (math-syntax '->))
+(define-syntax kw-ann (math-syntax 'ann))
+(define-syntax kw-record-op (math-syntax 'Record))
+(define-syntax kw-make-record (math-syntax 'make-record))
+(define-syntax kw-make-record-named (math-syntax 'make-record/named))
+(define-syntax kw-get (math-syntax 'get))
+(define-syntax kw-split-record (math-syntax 'split-record))
+(define-syntax kw-with-record (math-syntax 'with-record))
+(define-syntax kw-match (math-syntax 'match))
+(define-syntax kw-match-define (math-syntax 'match-define))
+(define-syntax kw-record (math-syntax 'record))
+(define-syntax kw-define (math-syntax 'define))
+(define-syntax kw-opaque (math-syntax 'define-opaque))
+(define-syntax kw-colon (math-syntax ':))
+(define-syntax refl (math-binding #'rt-refl))
+(define-syntax null-type (math-binding #'rt-null-type))
+(define-syntax null-value (math-binding #'rt-null-value))
+(define-syntax pie-pair (math-binding #'rt-pair))
+(define-syntax pie-first (math-binding #'rt-first))
+(define-syntax pie-second (math-binding #'rt-second))
+(define-syntax pie-cons (math-binding #'rt-cons))
+(define-syntax pie-car (math-binding #'rt-car))
+(define-syntax pie-cdr (math-binding #'rt-cdr))
 (define refl-key (gensym 'refl))
-(define refl
+(define rt-refl
   (car (initialize '() '() (list refl-key)
                    (list (datum->syntax #f `(: ,refl-key (Pi ([A : U] [x : A]) (Id A x x))))
                          (datum->syntax #f `(define ,refl-key (lambda (A x) refl)))))))
@@ -82,12 +192,12 @@
                 (Id (-> Word Word) (lambda (w) w) f))))
           (datum->syntax #f `(: ,null-value-key ,null-key))
           (datum->syntax #f `(define ,null-value-key (pack (lambda (w) w) refl))))))
-(define null-type (car null-terms))
-(define null-value (cadr null-terms))
+(define rt-null-type (car null-terms))
+(define rt-null-value (cadr null-terms))
 ;; Native hygienic macros: no new kernel syntax for variable arity.
 ;; Checked ordinary small-family constructor; its body uses existing pack.
 (define pair-key (gensym 'cons*))
-(define pie-pair
+(define rt-pair
   (car (initialize '() '() (list pair-key)
                    (list (datum->syntax #f
                            `(: ,pair-key (Pi ([A : U] [a : A] [F : (-> A U)] [b : (F a)])
@@ -95,15 +205,15 @@
                          (datum->syntax #f `(define ,pair-key (lambda (A a F b) (pack a b))))))))
 ;; Small-family operations. All are transparent checked term descriptors.
 (define first-key (gensym 'car*))
-(define pie-first
+(define rt-first
   (car (initialize '() '() (list first-key)
          (list (datum->syntax #f
                  `(: ,first-key (Pi ([A : U] [F : (-> A U)] [p : (Sigma ([x : A]) (F x))]) A)))
                (datum->syntax #f
                  `(define ,first-key (lambda (A F p) (split p (z A) ((x y) x)))))))))
 (define second-key (gensym 'cdr*))
-(define pie-second
-  (car (initialize (list pie-first) (list first-key) (list second-key)
+(define rt-second
+  (car (initialize (list rt-first) (list first-key) (list second-key)
          (list (datum->syntax #f
                  `(: ,second-key (Pi ([A : U] [F : (-> A U)] [p : (Sigma ([x : A]) (F x))])
                                      (F (,first-key A F p)))))
@@ -111,22 +221,22 @@
                  `(define ,second-key (lambda (A F p)
                      (split p (z (F (,first-key A F z))) ((x y) y)))))))))
 (define cons-key (gensym 'cons))
-(define pie-cons
-  (car (initialize (list pie-pair) (list pair-key) (list cons-key)
+(define rt-cons
+  (car (initialize (list rt-pair) (list pair-key) (list cons-key)
          (list (datum->syntax #f
                  `(: ,cons-key (Pi ([A : U] [a : A] [B : U] [b : B]) (Pair A B))))
                (datum->syntax #f
                  `(define ,cons-key (lambda (A a B b) (,pair-key A a (lambda (z) B) b))))))))
 (define car-key (gensym 'car))
-(define pie-car
-  (car (initialize (list pie-first) (list first-key) (list car-key)
+(define rt-car
+  (car (initialize (list rt-first) (list first-key) (list car-key)
          (list (datum->syntax #f
                  `(: ,car-key (Pi ([A : U] [B : U] [p : (Pair A B)]) A)))
                (datum->syntax #f
                  `(define ,car-key (lambda (A B p) (,first-key A (lambda (z) B) p))))))))
 (define cdr-key (gensym 'cdr))
-(define pie-cdr
-  (car (initialize (list pie-second) (list second-key) (list cdr-key)
+(define rt-cdr
+  (car (initialize (list rt-second) (list second-key) (list cdr-key)
          (list (datum->syntax #f
                  `(: ,cdr-key (Pi ([A : U] [B : U] [p : (Pair A B)]) B)))
                (datum->syntax #f
@@ -135,7 +245,7 @@
   (syntax-case stx ()
     [(_) (raise-syntax-error 'List* "expected at least the tail type" stx)]
     [(_ A) #'A]
-    [(_ A B Bs ...) (syntax/loc stx (Pair A (pie-List* B Bs ...)))]
+    [(_ A B Bs ...) (syntax/loc stx (kw-pair A (pie-List* B Bs ...)))]
     [_ (raise-syntax-error 'List* "expected proper type sequence" stx)]))
 ;; Mark only the internally injected Null occurrence, never a textual
 ;; user occurrence. `like` preserves this property through resolution.
@@ -150,7 +260,7 @@
   (raise-syntax-error 'list "expected mathematical construction" stx))
 (define-syntax (pie-list* stx)
   (raise-syntax-error 'list* "expected mathematical construction" stx))
-(define-syntax-rule (pie-Pairof A B) (Pair A B))
+(define-syntax-rule (pie-Pairof A B) (kw-pair A B))
 
 (begin-for-syntax
   (define (list-mode op)
@@ -158,17 +268,19 @@
           [(free-identifier=? op #'pie-list*) 'explicit]
           [else #f]))
   (define atoms '(U Word))
-  (define specials '(Pi Π Sigma Σ lambda λ J split Pair pack Id = -> → ann))
+  (define specials '(Pi Sigma lambda J split Pair pack Id = -> ann))
   (define (like s d) (datum->syntax s d s s))
   (define (fresh s) (like s (gensym (syntax-e s))))
   (define (local-ref x env)
     (for/or ([p env]) (and (bound-identifier=? x (car p)) (cdr p))))
   (define (global-ref x env)
     (for/or ([p env]) (and (free-identifier=? x (car p)) (cdr p))))
+  (define discover (make-parameter (lambda (x) #f)))
+  (define (term-ref x env) (or (global-ref x env) ((discover) x)))
   (define (bind ids env at)
     (unless (and (andmap identifier? ids)
                  (not (check-duplicates ids bound-identifier=?))
-                 (not (ormap (lambda (x) (memq (syntax-e x) (append atoms specials '(: #%refl Record make-record make-record/named get split-record with-record match match-define record imports require provide define define-opaque)))) ids)))
+                 (not (ormap (lambda (x) (or (eq? (keyword x) ':) (memq (syntax-e x) '(_ #%refl imports)))) ids)))
       (raise-syntax-error 'pre-pie "invalid or duplicate mathematical binders" at))
     (define fresh-ids (map fresh ids))
     (values fresh-ids (append (map cons ids fresh-ids) env)))
@@ -186,14 +298,14 @@
     (for/list ([f fs])
       (syntax-case f ()
         [(name colon type)
-         (and (identifier? #'name) (eq? (syntax-e #'colon) ':))
+         (and (identifier? #'name) (eq? (keyword #'colon) ':))
          (list #'name #'type)]
         [_ (raise-syntax-error 'pre-pie "expected [name : type]" at f)])))
   (struct schema (type-name ctor labels shape ids types) #:transparent)
   (define (record-info f)
     (match (syntax->list f)
       [(list head ctor gs flag name)
-       #:when (and (eq? (syntax-e head) 'record)
+       #:when (and (eq? (keyword head) 'record)
                    (eq? (syntax-e flag) '#:type-name)
                    (identifier? ctor) (identifier? name))
        (when (free-identifier=? ctor name)
@@ -209,8 +321,7 @@
   (define (schema-by-ctor id records)
     (for/or ([p records]) (and (free-identifier=? id (schema-ctor (cdr p))) (cdr p))))
   (define (namespace-ref x globals records)
-    (or (memq (syntax-e x) '(Null null refl cons* car* cdr* cons car cdr List List* list list* Pairof _))
-        (global-ref x globals) (global-ref x records)))
+    (or (eq? (syntax-e x) '_) (global-ref x globals) (global-ref x records)))
   (define (replace-identities stx mapping)
     (cond [(identifier? stx)
            (or (and (not (syntax-property stx fixed-null-origin))
@@ -225,17 +336,26 @@
                    (like stx (list 'cdr p))))))
   ;; Only body sequencing consisting of match-define and a final term is
   ;; supported; lower it to ordinary match before checked elaboration.
-  (define (sequence-body forms at)
+  (define (sequence-body forms at [shadowed '()])
+    (define (extend pat)
+      (match (syntax->list pat)
+        [(cons _ xs) (append (filter (lambda (x) (and (identifier? x) (not (wildcard? x)))) xs)
+                             shadowed)]
+        [_ shadowed]))
+    (define (actual-directive? op)
+      (and (eq? (keyword op) 'match-define)
+           (not (mentions-any? op shadowed))))
     (cond [(null? forms) (raise-syntax-error 'pre-pie "definition has no body" at)]
           [(null? (cdr forms)) (car forms)]
           [else
            (match (syntax->list (car forms))
              [(list op pat value)
-              #:when (eq? (syntax-e op) 'match-define)
-              (like at (list 'match value (list pat (sequence-body (cdr forms) at))))]
+              #:when (actual-directive? op)
+              (like at (list #'kw-match value (list pat (sequence-body (cdr forms) at (extend pat)))))]
              [(list op pat value colon result)
-              #:when (and (eq? (syntax-e op) 'match-define) (eq? (syntax-e colon) ':))
-              (like at (list 'match value ': result (list pat (sequence-body (cdr forms) at))))]
+              #:when (and (actual-directive? op) (eq? (keyword colon) ':))
+              (like at (list #'kw-match value #'kw-colon result
+                             (list pat (sequence-body (cdr forms) at (extend pat)))))]
              [_ (raise-syntax-error 'pre-pie "only leading match-define forms and one result are supported" at (car forms))])]))
   ;; Every explicitly typed lambda becomes the ordinary source ascription
   ;; of an untyped lambda. Its telescope is shared *as syntax*: during
@@ -246,17 +366,17 @@
     ;; nested heads would reject a legitimate shadow or change which
     ;; earlier binder a domain refers to.
     (define-values (untyped type)
-      (for/fold ([e (sequence-body bodies where)] [t result])
+      (for/fold ([e (sequence-body bodies where (append-map (lambda (g) (map car (groups g where))) gs))] [t result])
                 ([g (in-list (reverse gs))])
         (define fields (groups g where))
-        (values (like where (list 'lambda (map car fields) e))
-                (like where (list 'Pi g t)))))
-    (like where (list 'ann untyped type)))
+        (values (like where (list #'kw-lambda (map car fields) e))
+                (like where (list #'kw-pi g t)))))
+    (like where (list #'kw-ann untyped type)))
   (define (typed-lambda-ascription expr)
     (match (syntax->list expr)
       [(list op gs colon result bodies ...)
-       #:when (and (memq (syntax-e op) '(lambda λ))
-                   (eq? (syntax-e colon) ':))
+       #:when (and (eq? (keyword op) 'lambda)
+                   (eq? (keyword colon) ':))
        (typed-abstraction-ascription expr (list gs) result bodies)]
       [_ #f]))
   ;; Recursively decompose only explicitly typed function headers. The
@@ -271,7 +391,7 @@
       [_ (raise-syntax-error 'pre-pie "expected annotated function header" at header)]))
   (define (ascription-parts expr)
     (match (syntax->list expr)
-      [(list op e t) #:when (eq? (syntax-e op) 'ann) (list e t)]
+      [(list op e t) #:when (eq? (keyword op) 'ann) (list e t)]
       [_ #f]))
   ;; Explicitly typed definitions all become the SAME ordered declaration
   ;; pair consumed by checked-body. Extracting a source ascription here is
@@ -279,30 +399,40 @@
   ;; stock source checker, and opaque bodies are checked before sealing.
   (define (ascribed-definition f op name ascribed)
     (match-define (list e t) (ascription-parts ascribed))
-    (list (like f (list ': name t))
-          (like f (list op name e))))
+    (list (like f (list #'kw-colon name t))
+          (like f (list (if (eq? (keyword op) 'define-opaque) #'kw-opaque #'kw-define) name e))))
   (define (lower-top f [has-annotation? #f])
     (match (syntax->list f)
       [(list op header colon result bodies ...)
-       #:when (and (memq (syntax-e op) '(define define-opaque))
-                   (eq? (syntax-e colon) ':))
+       #:when (and (memq (keyword op) '(define define-opaque))
+                   (eq? (keyword colon) ':))
        (cond
          [(identifier? header)
           (unless (= (length bodies) 1)
             (raise-syntax-error 'pre-pie "annotated variable definition needs one expression" f))
-          (ascribed-definition f op header (like f (list 'ann (car bodies) result)))]
+          (ascribed-definition f op header (like f (list #'kw-ann (car bodies) result)))]
          [else
           (define-values (fn gs) (typed-head header f))
           (ascribed-definition f op fn (typed-abstraction-ascription f gs result bodies))])]
       [(list op (? identifier? name) e)
-       #:when (and (memq (syntax-e op) '(define define-opaque))
+       #:when (and (memq (keyword op) '(define define-opaque))
                    (not has-annotation?))
        (define a (or (typed-lambda-ascription e)
                      (and (ascription-parts e) e)))
-       (if a (ascribed-definition f op name a) (list f))]
+       (if a (ascribed-definition f op name a)
+           (list (like f (list (if (eq? (keyword op) 'define-opaque) #'kw-opaque #'kw-define) name e))))]
       [(list op header bodies ...)
-       #:when (and (memq (syntax-e op) '(define define-opaque)) (> (length bodies) 1))
-       (list (like f (list op header (sequence-body bodies f))))]
+       #:when (and (memq (keyword op) '(define define-opaque)) (> (length bodies) 1))
+       (list (like f (list (if (eq? (keyword op) 'define-opaque) #'kw-opaque #'kw-define)
+                            header (sequence-body bodies f
+                                (let ([xs (syntax->list header)]) (if xs (filter identifier? (cdr xs)) '()))))))]
+      [(list op items ...)
+       #:when (memq (keyword op) '(define define-opaque : record match-define))
+       (define canonical
+         (case (keyword op)
+           [(define) #'kw-define] [(define-opaque) #'kw-opaque] [(:) #'kw-colon]
+           [(record) #'kw-record] [(match-define) #'kw-match-define]))
+       (list (like f (cons canonical items)))]
       [_ (list f)]))
   ;; A deliberately syntactic, bounded expected-result adapter. It does not
   ;; normalize types or guess a motive. A direct declaration can reuse its
@@ -320,12 +450,14 @@
   (define (prepare-visible-list value pat visible)
     (if (and (list-pattern? pat) (identifier? value))
         (let ([ty (local-ref value visible)])
-          (if ty (like value (list 'ann value ty)) value))
+          (if ty (like value (list #'kw-ann value ty)) value))
         value))
-  (define (add-result-annotation body expected [visible '()])
+  (define (add-result-annotation body expected [visible '()] [shadowed '()])
+    (define (unshadowed? op tag)
+      (and (eq? (keyword op) tag) (not (mentions-any? op shadowed))))
     (match (syntax->list body)
       [(list op args inner)
-       #:when (and (identifier? op) (memq (syntax-e op) '(lambda λ)))
+       #:when (and (identifier? op) (unshadowed? op 'lambda))
        ;; This adapter only handles well-shaped untyped binder groups.
        ;; Leave malformed groups (e.g. typed fields missing : Result) to
        ;; compile-term/bind, before any identifier operations below.
@@ -336,7 +468,7 @@
          (and xs
               (match (syntax->list expected)
                 [(list t gs codomain)
-                 #:when (memq (syntax-e t) '(Pi Π))
+                 #:when (eq? (keyword t) 'Pi)
                  (define fs (groups gs expected))
                  (and (= (length xs) (length fs))
                       (andmap bound-identifier=? xs (map car fs))
@@ -345,7 +477,7 @@
                                        #:unless (mentions-any? (cadr field) (drop xs i)))
                               (cons x (cadr field)))))]
                 [(list t tys ... codomain)
-                 #:when (memq (syntax-e t) '(-> →))
+                 #:when (eq? (keyword t) '->)
                  (and (= (length xs) (length tys))
                       (not (mentions-any? codomain xs))
                       (cons codomain
@@ -363,19 +495,19 @@
                             (mentions-any? (cdr entry) (or xs '())))))
                  visible))
        (if info (like body (list op args (add-result-annotation inner (car info)
-                                                   (append (cdr info) inherited)))) body)]
+                                                   (append (cdr info) inherited) (append xs shadowed)))) body)]
       [(list op schema value named branch)
-       #:when (eq? (syntax-e op) 'with-record)
-       (like body (list op schema value named ': expected branch))]
+       #:when (unshadowed? op 'with-record)
+       (like body (list op schema value named #'kw-colon expected branch))]
       [(list op value clause)
-       #:when (eq? (syntax-e op) 'match)
+       #:when (unshadowed? op 'match)
        (match (syntax->list clause)
          [(list pat _) (like body (list op (prepare-visible-list value pat visible)
-                                           ': expected clause))]
+                                           #'kw-colon expected clause))]
          [_ body])]
       [(list op value marker result clause)
-       #:when (and (eq? (syntax-e op) 'match)
-                   (memq (syntax-e marker) '(: #:motive)))
+       #:when (and (unshadowed? op 'match)
+                   (or (eq? (keyword marker) ':) (eq? (syntax-e marker) '#:motive)))
        (match (syntax->list clause)
          [(list pat _) (like body (list op (prepare-visible-list value pat visible)
                                            marker result clause))]
@@ -400,10 +532,10 @@
       (define p0 (go value))
       (define body* (go body env))
       (define-values (result* chosen)
-        (case (syntax-e marker)
+        (case (or (keyword marker) (syntax-e marker))
           [(:) (values (go result)
                          (and (identifier? value)
-                              (or (local-ref value locals) (global-ref value globals))))]
+                              (or (local-ref value locals) (term-ref value globals))))]
           [(#:motive)
            (match (syntax->list result)
              [(list (? identifier? whole) type)
@@ -451,7 +583,7 @@
                (define vv (syntax->list value))
                (define-values (plain ty)
                  (cond
-                   [(and vv (= (length vv) 3) (eq? (syntax-e (car vv)) 'ann))
+                   [(and vv (= (length vv) 3) (eq? (keyword (car vv)) 'ann))
                     (values (cadr vv) (caddr vv))]
                    [(null? xs) (values value (like s (list #'pie-List)))]
                    [else (raise-syntax-error 'pre-pie "List pattern needs visible List type (or ann scrutinee (List ...))" s value)]))
@@ -483,10 +615,9 @@
            (raise-syntax-error 'pre-pie "private proof introduction" op))
          (define tr
            (and (not (local-ref op locals)) (not (global-ref op globals))
-                (not (memq (syntax-e op) (append atoms specials '(Record make-record make-record/named get split-record with-record match))))
-                (not (list-mode op))
-                (syntax-local-value op (lambda () #f))))
-         (if (procedure? tr)
+                (not (keyword op)) (not (list-mode op))
+                (binding-value op)))
+         (if (and (procedure? tr) (not (math-binding? tr)))
              (outer-expand (syntax-local-apply-transformer tr op 'expression #f t) (sub1 left)) t)]
         [_ t]))
     (define (compile-list args mode)
@@ -508,7 +639,7 @@
         (define e (if prefix? (outer-expand raw (sub1 fuel)) raw))
         (define origin (and prefix? (identifier? e)
                             (not (syntax-property e fixed-null-origin))
-                            (or (local-ref e locals) (global-ref e globals))))
+                            (or (local-ref e locals) (term-ref e globals))))
         (set! types (append types (list (if (and fixed? (not prefix?))
                             (go t) ; protected synthetic Null, never map it
                             (replace-identities (go t) mapping)))))
@@ -529,30 +660,42 @@
          (raise-syntax-error 'pre-pie "anonymous binding `_` cannot be referenced" s))
        (when (eq? (syntax-e s) '#%refl)
          (raise-syntax-error 'pre-pie "private proof introduction" s))
-       (or (and (memq (syntax-e s) atoms) s)
-           (let ([v (or (local-ref s locals) (global-ref s globals))])
+       (or (let ([v (or (local-ref s locals) (global-ref s globals))])
              (and v (like s (syntax-e v))))
            (let ([r (global-ref s records)]) (and r (schema-shape r)))
-           (raise-syntax-error 'pre-pie "unbound mathematical name" s))]
+           (let ([v ((discover) s)]) (and v (like s (syntax-e v))))
+           (let ([tag (keyword s)]) (and (memq tag atoms) (like s tag)))
+           (raise-syntax-error 'pre-pie
+             (if (identifier-binding s)
+                 "native binding is not a checked mathematical name"
+                 "unbound mathematical name") s))]
       [else
        (match (syntax->list s)
          [(cons op rest)
-          (define head (syntax-e op))
+          (define head (and (identifier? op)
+                            (not (local-ref op locals))
+                            (not (global-ref op globals))
+                            (keyword op)))
           (when (wildcard? op)
             (raise-syntax-error 'pre-pie "anonymous binding `_` cannot be referenced" op))
-          (when (eq? head '#%refl)
+          (when (eq? (syntax-e op) '#%refl)
             (raise-syntax-error 'pre-pie "private proof introduction" s))
-          ;; Invoke native syntax transformers with Racket's introduction scope.
+          (when (and (identifier? op) (not head)
+                     (not (local-ref op locals)) (not (global-ref op globals))
+                     (not (math-slot op))
+                     (free-identifier=? op #'lambda))
+            (raise-syntax-error 'pre-pie "Racket lambda is not mathematical syntax; import Pre-Pie lambda for macro templates" op))
+          ;; Expand ordinary native macro transformers, not checked mathematical
+          ;; functions or the authentic mathematical syntax tokens themselves.
           (define transformer
             (and (identifier? op)
                  (not (local-ref op locals)) (not (global-ref op globals))
-                 (not (memq head (append atoms specials '(Record make-record make-record/named get split-record with-record match))))
-                 (syntax-local-value op (lambda () #f))))
+                 (not head) (binding-value op)))
           (cond
             [(and (identifier? op) (not (local-ref op locals)) (not (global-ref op globals))
                   (list-mode op))
              (compile-list rest (list-mode op))]
-            [(procedure? transformer)
+            [(and (procedure? transformer) (not (math-binding? transformer)))
              (go (syntax-local-apply-transformer transformer op 'expression #f s))]
             [else
              (match (cons head rest)
@@ -566,16 +709,16 @@
                                                                    (take (map cons (map car fields) ids) i))
                                                            locals))))))
                 (if (null? fields) (go body env)
-                    (like s (list op nested (go body env))))]
+                    (like s (list head nested (go body env))))]
                [(list (or 'lambda 'λ) _ colon _ _ ...)
-                #:when (eq? (syntax-e colon) ':)
+                #:when (eq? (keyword colon) ':)
                 (go (typed-lambda-ascription s))]
                [(list (or 'lambda 'λ) params body)
                 (define-values (ids env) (abstract-bind (or (syntax->list params)
                                                     (raise-syntax-error 'pre-pie "expected parameters" s))
                                                 locals s))
                 (if (null? ids) (go body env)
-                    (like s (list op ids (go body env))))]
+                    (like s (list head ids (go body env))))]
                [(list (or 'split 'J) p motive branch)
                 (define mm (or (syntax->list motive) '()))
                 (define n (if (eq? head 'split) 1 2))
@@ -589,7 +732,7 @@
                             (define-values (xs env*) (bind (names args 2) locals s))
                             (like branch (list xs (go body env*)))]
                            [_ (raise-syntax-error 'pre-pie "bad split branch" s branch)])]))
-                (like s (list op (go p) (like motive (append ids (list (go (last mm) env)))) b))]
+                (like s (list head (go p) (like motive (append ids (list (go (last mm) env)))) b))]
                [(list (or 'Record 'make-record 'make-record/named 'get 'split-record 'with-record) name args ...)
                 (define schema (or (and (identifier? name) (global-ref name records))
                                    (raise-syntax-error 'pre-pie "unknown record" s name)))
@@ -612,7 +755,7 @@
                    ;; Field dependencies and emitted order always follow the
                    ;; declaration, not the order of the labels at this call.
                    (define ordered (map (lambda (label) (cdr (assq label names+values))) labels))
-                   (go (like s (list* 'make-record name ordered)))]
+                   (go (like s (list* #'kw-make-record name ordered)))]
                   [(cons 'make-record vals)
                    (unless (= len (length vals)) (raise-syntax-error 'pre-pie "constructor arity" s))
                    (define tail (like s (syntax-e (global-ref #'null-value globals))))
@@ -633,7 +776,7 @@
                   [(list 'with-record value named body)
                    (raise-syntax-error 'pre-pie "with-record needs an ordinary : Result annotation here (expected result not syntactically available)" s)]
                   [(list 'with-record value named colon result body)
-                   #:when (eq? (syntax-e colon) ':)
+                   #:when (eq? (keyword colon) ':)
                    (define pairs (or (syntax->list named) '()))
                    (define labels+vars
                      (for/list ([p pairs])
@@ -651,7 +794,7 @@
                [(list 'match value clause)
                 (raise-syntax-error 'pre-pie "match needs an ordinary : Result or #:motive here (expected result not syntactically available)" s)]
                [(list 'match value marker result clause)
-                #:when (memq (syntax-e marker) '(: #:motive))
+                #:when (or (eq? (keyword marker) ':) (eq? (syntax-e marker) '#:motive))
                 (compile-match value marker result clause)]
                [(list 'match _ ...)
                 (raise-syntax-error 'pre-pie "only one irrefutable record/List pattern clause supported" s)]
@@ -661,9 +804,9 @@
                [(list 'ann e t)
                 ;; Only the same bounded visible-result adapter already
                 ;; used for declared bodies; never guess a general motive.
-                (like s (list 'ann (go (add-result-annotation e t)) (go t)))]
+                (like s (list 'ann (go (add-result-annotation e t '() (map car locals))) (go t)))]
                [(list* (? (lambda (n) (memq n '(Pair pack Id -> → ann)))) args)
-                (like s (cons op (map go args)))]
+                (like s (cons head (map go args)))]
                [(list* (? (lambda (n) (memq n specials))) _)
                 (raise-syntax-error 'pre-pie "malformed mathematical form" s)]
                [_ (if (null? rest) (go op)
@@ -672,30 +815,44 @@
 
 (define-syntax (checked-body stx)
   (syntax-case stx ()
-    [(_ (import ...) form ...)
+    [(_ (module-term ...) form ...)
      (let ()
-       (define given (syntax->list #'(import ...)))
-       (define imports
-         (foldr (lambda (id imports)
-                 (if (ormap (lambda (x) (free-identifier=? x id)) imports)
-                     imports (cons id imports)))
-                given (list #'refl #'null-type #'null-value #'pie-pair #'pie-first #'pie-second #'pie-cons #'pie-car #'pie-cdr)))
-       (define-values (import-keys _) (bind imports '() stx))
-       (define globals (map cons imports import-keys))
+       (define declared (syntax->list #'(module-term ...)))
+       (define globals '())
+       (define demanded '())
+       (define (demand id)
+         (when (ormap (lambda (x) (free-identifier=? x id)) declared)
+           (raise-syntax-error 'pre-pie "forward or recursive mathematical declaration" id))
+         (define rt (math-slot id))
+         (and rt
+              (or (for/or ([p demanded])
+                    (and (free-identifier=? rt (car p)) (cdr p)))
+                  (let ([key (fresh id)])
+                    (set! demanded (append demanded (list (cons rt key))))
+                    key))))
+       ;; Preserve the baseline's internal core library closure order.
+       ;; Small product operations are filtered below unless referenced.
+       (define builtins (list #'refl #'null-type #'null-value #'pie-pair #'pie-first #'pie-second #'pie-cons #'pie-car #'pie-cdr))
+       (for ([id builtins])
+         (set! globals (cons (cons id (demand id)) globals)))
+       (define optional-slots
+         (map math-slot (drop builtins 3)))
        (define records '())
        (define out '())
        (define keys '())
+       (parameterize ([discover demand])
        (let loop ([fs (syntax->list #'(form ...))])
          (unless (null? fs)
            (define f (car fs))
            (syntax-case f ()
              [(record _ ...)
-              (eq? (syntax-e #'record) 'record)
+              (eq? (keyword #'record) 'record)
               (let ()
                 (define-values (ctor name fields accessors) (record-info f))
                 (define introduced (list* ctor name accessors))
                 (when (or (check-duplicates introduced free-identifier=?)
-                          (ormap (lambda (x) (namespace-ref x globals records)) introduced))
+                          (ormap (lambda (x) (namespace-ref x globals records)) introduced)
+                          (identifier-binding name))
                   (raise-syntax-error 'pre-pie "duplicate mathematical/type binding" f))
                 ;; All names are checked by the same binder validator.
                 (define-values (_validated _) (bind introduced '() f))
@@ -731,7 +888,7 @@
                 (set! records (cons (cons name r) records))
                 (loop (cdr fs)))]
              [(md pat value)
-              (eq? (syntax-e #'md) 'match-define)
+              (eq? (keyword #'md) 'match-define)
               (let ()
                 (define-values (ctor xs)
                   (match (syntax->list #'pat)
@@ -755,7 +912,7 @@
                     [(list-pattern? #'pat)
                      (define vv (syntax->list #'value))
                      (define-values (plain ty)
-                       (cond [(and vv (= (length vv) 3) (eq? (syntax-e (car vv)) 'ann))
+                       (cond [(and vv (= (length vv) 3) (eq? (keyword (car vv)) 'ann))
                               (values (cadr vv) (caddr vv))]
                              [(null? xs) (values #'value (like f (list #'pie-List)))]
                              [else (raise-syntax-error 'pre-pie "top-level List match-define needs (ann value (List ...))" f #'value)]))
@@ -791,18 +948,18 @@
                   (set! keys (cons field-key keys)))
                 (loop (cdr fs)))]
              [(colon decl ty)
-              (and (eq? (syntax-e #'colon) ':) (identifier? #'decl) (pair? (cdr fs)))
+              (and (eq? (keyword #'colon) ':) (identifier? #'decl) (pair? (cdr fs)))
               (let ()
                 (define def (cadr fs))
                 (define pp (syntax->list def))
-                (unless (and pp (= (length pp) 3) (memq (syntax-e (car pp)) '(define define-opaque)))
+                (unless (and pp (= (length pp) 3) (memq (keyword (car pp)) '(define define-opaque)))
                   (raise-syntax-error 'pre-pie "annotation must be followed by its definition" f))
                 (define-values (name body)
                   (if (identifier? (cadr pp))
                       (values (cadr pp) (caddr pp))
                       (match (syntax->list (cadr pp))
                         [(cons (? identifier? x) args)
-                         (values x (like def (list 'lambda args (caddr pp))))]
+                         (values x (like def (list #'kw-lambda args (caddr pp))))]
                         [_ (raise-syntax-error 'pre-pie "bad definition header" def)])))
                 (unless (bound-identifier=? name #'decl)
                   (raise-syntax-error 'pre-pie "definition name does not match annotation" def))
@@ -811,13 +968,11 @@
                 (define key (car nn))
                 (define ty* (compile-term #'ty '() globals records))
                 (define e* (compile-term (add-result-annotation body #'ty) '() globals records))
-                (set! out (list* (like def (list (car pp) key e*)) (like f (list ': key ty*)) out))
+                (set! out (list* (like def (list (keyword (car pp)) key e*)) (like f (list ': key ty*)) out))
                 (set! globals (cons (cons name key) globals))
                 (set! keys (cons key keys))
                 (loop (cddr fs)))]
-             [_ (raise-syntax-error 'pre-pie "expected record or annotated definition" f)])))
-       ;; Avoid adding an unused new library dependency to old exact
-       ;; declaration closures. An explicit import always remains present.
+             [_ (raise-syntax-error 'pre-pie "expected record or annotated definition" f)]))))
        (define (mentioned? key)
          (define (walk t)
            (cond [(identifier? t) (eq? (syntax-e t) (syntax-e key))]
@@ -825,12 +980,10 @@
                  [else #f]))
          (ormap walk out))
        (define chosen
-         (for/list ([id imports] [key import-keys]
-                    #:when (or (not (ormap (lambda (x) (free-identifier=? id x))
-                                           (list #'pie-pair #'pie-first #'pie-second #'pie-cons #'pie-car #'pie-cdr)))
-                               (ormap (lambda (x) (free-identifier=? x id)) given)
-                               (mentioned? key)))
-           (cons id key)))
+         (filter (lambda (p)
+                   (or (not (ormap (lambda (slot) (free-identifier=? slot (car p))) optional-slots))
+                       (mentioned? (cdr p))))
+                 demanded))
        (with-syntax ([(checked-import ...) (map car chosen)]
                      [(key ...) (reverse keys)]
                      [(import-key ...) (map cdr chosen)]
@@ -838,53 +991,108 @@
          #'(initialize (list checked-import ...) '(import-key ...) '(key ...)
                       (list (quote-syntax normal) ...))))]))
 
-(define-syntax (pie-module-begin stx)
+(begin-for-syntax
+  (define (source-head-name header)
+    (cond [(identifier? header) header]
+          [(syntax->list header) =>
+           (lambda (xs) (and (pair? xs) (source-head-name (car xs))))]
+          [else #f]))
+  (define (source-declared-names f)
+    (match (syntax->list f)
+      [(list op header _ ...)
+       #:when (memq (keyword op) '(define define-opaque :))
+       (define name (source-head-name header))
+       (if name (list name) '())]
+      [(list op ctor fields flag name)
+       #:when (and (eq? (keyword op) 'record) (identifier? ctor) (identifier? name))
+       ;; This early guard examines only declaration names. In particular
+       ;; a renamed colon in fields is resolved later, after native require.
+       (define labels
+         (filter values
+           (for/list ([field (or (syntax->list fields) '())])
+             (match (syntax->list field)
+               [(cons (? identifier? label) _) label] [_ #f]))))
+       (list* ctor name
+              (for/list ([label labels])
+                (like ctor (string->symbol
+                             (format "~a-~a" (syntax-e ctor) (syntax-e label))))))]
+      [(list op pat _ ...) #:when (eq? (keyword op) 'match-define)
+       (match (syntax->list pat)
+         [(cons _ xs) (filter identifier? xs)] [_ '()])]
+      [_ '()]))
+  (define (reject-directive-shadow names)
+    (for ([name names])
+      (when (native-directive? name)
+        (raise-syntax-error 'pre-pie
+          "native module directive cannot be shadowed by a mathematical declaration" name)))))
+
+(define-syntax (prepare-math stx)
   (syntax-case stx ()
     [(_ body ...)
      (let ()
-       (define imports '())
-       (define host '())
        (define terms '())
-       (for* ([raw (syntax->list #'(body ...))]
+       (define source (syntax->list #'(body ...)))
+       (define declared (append-map source-declared-names source))
+       (for ([form source])
+         (define fs (syntax->list form))
+         (when (and fs (pair? fs)
+                    (memq (keyword (car fs)) '(define define-opaque : record match-define))
+                    (ormap (lambda (n) (bound-identifier=? n (car fs))) declared))
+           (raise-syntax-error 'pre-pie
+             "top-level declaration token is shadowed; use a distinct imported alias for that syntax" (car fs))))
+       (for* ([raw source]
               [f (lower-top raw
-                    ;; An existing adjacent type declaration must still
-                    ;; check its own type AND an RHS ascription. Do not
-                    ;; manufacture a second declaration or discard either.
                     (and (pair? terms)
                          (match (syntax->list (car terms))
-                           [(list op _ _) (eq? (syntax-e op) ':)]
+                           [(list op _ _) (eq? (keyword op) ':)]
                            [_ #f])))])
-         (match (syntax->list f)
-           [(cons op items)
-            (case (syntax-e op)
-              [(imports) (set! imports (append imports items))]
-              [(require provide define-syntax-rule) (set! host (cons f host))]
-              [else (set! terms (cons f terms))])]
-           [_ (raise-syntax-error 'pre-pie "invalid module form" f)]))
-       ;; Create actual module bindings before expanding checked-body.  The
-       ;; resolver must see Racket's origin identity, not unbound spelling.
+         (set! terms (cons f terms)))
+       ;; Native module imports have already expanded. Mathematical top-level
+       ;; annotations, lambda aliases, constructors and names see their
+       ;; actual lexical origins now, not a speculative require parser.
        (define exported
          (append-map
           (lambda (t)
             (match (syntax->list t)
-              [(list op _ ...) #:when (eq? (syntax-e op) 'record)
+              [(list op _ ...) #:when (eq? (keyword op) 'record)
                (define-values (ctor _name _fields accessors) (record-info t))
                (cons ctor accessors)]
-              [(list op pat _) #:when (eq? (syntax-e op) 'match-define)
+              [(list op pat _) #:when (eq? (keyword op) 'match-define)
                (match (syntax->list pat)
                  [(cons _ xs) (unless (andmap identifier? xs)
                                 (raise-syntax-error 'pre-pie "bad pattern binder" t pat))
                               (filter (lambda (x) (not (wildcard? x))) xs)]
                  [_ (raise-syntax-error 'pre-pie "bad pattern" t pat)])]
-              [(list op name _) #:when (eq? (syntax-e op) ':) (list name)]
+              [(list op name _) #:when (eq? (keyword op) ':) (list name)]
               [_ '()]))
           (reverse terms)))
+       (reject-directive-shadow exported)
        (define duplicate (check-duplicates exported free-identifier=?))
        (when duplicate
          (raise-syntax-error 'pre-pie "duplicate mathematical binding" stx duplicate))
-       (with-syntax ([(host ...) (reverse host)] [(import ...) imports]
+       (with-syntax ([(slot ...) (generate-temporaries exported)]
                      [(form ...) (reverse terms)] [(term-id ...) exported]
                      [(index ...) (range (length exported))])
-         #'(#%module-begin host ...
-             (define checked-bundle (checked-body (import ...) form ...))
-             (define-values (term-id) (list-ref checked-bundle index)) ...)))]))
+         #'(begin
+             (define-syntax term-id (math-binding (quote-syntax slot))) ...
+             (define checked-bundle (checked-body (term-id ...) form ...))
+             (define-values (slot) (list-ref checked-bundle index)) ...)))]))
+
+(define-syntax (pie-module-begin stx)
+  (syntax-case stx ()
+    [(_ body ...)
+     (let ()
+       (define host '())
+       (define terms '())
+       (define original (syntax->list #'(body ...)))
+       (reject-directive-shadow (append-map source-declared-names original))
+       (for ([f original])
+         (match (syntax->list f)
+           [(cons op items)
+            (cond
+              [(eq? (syntax-e op) 'imports) (raise-syntax-error 'pre-pie "use native require" f)]
+              [(native-directive? op) (set! host (cons f host))]
+              [else (set! terms (cons f terms))])]
+           [_ (raise-syntax-error 'pre-pie "invalid module form" f)]))
+       (with-syntax ([(host ...) (reverse host)] [(form ...) (reverse terms)])
+         #'(#%module-begin host ... (prepare-math form ...))))]))
