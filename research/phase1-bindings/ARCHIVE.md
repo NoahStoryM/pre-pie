@@ -1,0 +1,1 @@
+Original independent archive SHA-256: aed618aba5ecf0502e97604c01b4ff6266c54d82514995f3cd480a985ac35b92. Source/patch/runner unchanged; raw diagnostic logs normalize local absolute paths only. SHA256SUMS refers to repository copies, not the original ZIP.

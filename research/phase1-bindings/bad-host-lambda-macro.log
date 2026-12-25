@@ -1,0 +1,8 @@
+native-host-macro.rkt:4:34: pre-pie: reserved mathematical operator has a native binding
+  in: lambda
+  location...:
+   native-host-macro.rkt:4:34
+  context...:
+   <checkout>/private/surface.rkt:362:2: compile-term
+   <checkout>/private/surface.rkt:686:11: try-next
+   <checkout>/private/surface.rkt:658:0

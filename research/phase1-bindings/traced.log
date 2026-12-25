@@ -1,0 +1,76 @@
+PREPIE_INDEPENDENT_SOURCE_VERIFIED
+PREPIE_CHECKED_SOURCE_BEGIN
+(: pp_serial_0 (Pi ((A : U) (x : A)) (Id A x x)))
+(define pp_serial_0 (lambda (A x) refl))
+PREPIE_CHECKED_SOURCE_END
+PREPIE_INDEPENDENT_SOURCE_VERIFIED
+PREPIE_CHECKED_SOURCE_BEGIN
+(: pp_serial_0 U)
+(define pp_serial_0 (Sigma ((f : (-> Word Word))) (Id (-> Word Word) (lambda (w) w) f)))
+(: pp_serial_1 pp_serial_0)
+(define pp_serial_1 (pack (lambda (w) w) refl))
+PREPIE_CHECKED_SOURCE_END
+PREPIE_INDEPENDENT_SOURCE_VERIFIED
+PREPIE_CHECKED_SOURCE_BEGIN
+(: pp_serial_0 (Pi ((A : U) (a : A) (F : (-> A U)) (b : (F a))) (Sigma ((x : A)) (F x))))
+(define pp_serial_0 (lambda (A a F b) (pack a b)))
+PREPIE_CHECKED_SOURCE_END
+PREPIE_INDEPENDENT_SOURCE_VERIFIED
+PREPIE_CHECKED_SOURCE_BEGIN
+(: pp_serial_0 (Pi ((A : U) (x : A)) (Id A x x)))
+(define pp_serial_0 (lambda (A x) refl))
+(: pp_serial_1 U)
+(define pp_serial_1 (Sigma ((f : (-> Word Word))) (Id (-> Word Word) (lambda (w) w) f)))
+(: pp_serial_2 pp_serial_1)
+(define pp_serial_2 (pack (lambda (w) w) refl))
+(: pp_serial_3 (Pi ((A : U) (a : A) (F : (-> A U)) (b : (F a))) (Sigma ((x : A)) (F x))))
+(define pp_serial_3 (lambda (A a F b) (pack a b)))
+(: pp_serial_4 U)
+(define pp_serial_4 Word)
+(: pp_serial_5 U)
+(define-opaque pp_serial_5 Word)
+(: pp_serial_6 (Pi ((pp_serial_7 : Word)) Word))
+(define pp_serial_6 (lambda (pp_serial_8) pp_serial_8))
+(: pp_serial_9 (Pi ((pp_serial_10 : pp_serial_5)) pp_serial_5))
+(define pp_serial_9 (lambda (pp_serial_11) pp_serial_11))
+(: pp_serial_12 (Pi ((pp_serial_13 : Word)) Word))
+(define pp_serial_12 (lambda (pp_serial_14) pp_serial_14))
+PREPIE_CHECKED_SOURCE_END
+PREPIE_INDEPENDENT_SOURCE_VERIFIED
+PREPIE_CHECKED_SOURCE_BEGIN
+(: pp_serial_0 (Pi ((A : U) (x : A)) (Id A x x)))
+(define pp_serial_0 (lambda (A x) refl))
+(: pp_serial_1 U)
+(define pp_serial_1 (Sigma ((f : (-> Word Word))) (Id (-> Word Word) (lambda (w) w) f)))
+(: pp_serial_2 pp_serial_1)
+(define pp_serial_2 (pack (lambda (w) w) refl))
+(: pp_serial_3 (Pi ((A : U) (a : A) (F : (-> A U)) (b : (F a))) (Sigma ((x : A)) (F x))))
+(define pp_serial_3 (lambda (A a F b) (pack a b)))
+PREPIE_CHECKED_SOURCE_END
+PREPIE_INDEPENDENT_SOURCE_VERIFIED
+PREPIE_CHECKED_SOURCE_BEGIN
+(: pp_serial_0 (Pi ((A : U) (x : A)) (Id A x x)))
+(define pp_serial_0 (lambda (A x) refl))
+(: pp_serial_1 U)
+(define pp_serial_1 (Sigma ((f : (-> Word Word))) (Id (-> Word Word) (lambda (w) w) f)))
+(: pp_serial_2 pp_serial_1)
+(define pp_serial_2 (pack (lambda (w) w) refl))
+(: pp_serial_3 (Pi ((A : U) (a : A) (F : (-> A U)) (b : (F a))) (Sigma ((x : A)) (F x))))
+(define pp_serial_3 (lambda (A a F b) (pack a b)))
+(: pp_serial_4 U)
+(define pp_serial_4 Word)
+(: pp_serial_5 U)
+(define-opaque pp_serial_5 Word)
+(: pp_serial_6 (Pi ((pp_serial_7 : Word)) Word))
+(define pp_serial_6 (lambda (pp_serial_8) pp_serial_8))
+(: pp_serial_9 (Pi ((pp_serial_10 : pp_serial_5)) pp_serial_5))
+(define pp_serial_9 (lambda (pp_serial_11) pp_serial_11))
+(: pp_serial_12 (Pi ((pp_serial_13 : Word)) Word))
+(define pp_serial_12 (lambda (pp_serial_14) pp_serial_14))
+(: pp_serial_15 (Pi ((pp_serial_16 : pp_serial_5)) pp_serial_5))
+(define pp_serial_15 (lambda (pp_serial_17) (pp_serial_9 pp_serial_17)))
+(: pp_serial_18 (Pi ((pp_serial_19 : Word)) (Id Word (pp_serial_6 pp_serial_19) (pp_serial_6 pp_serial_19))))
+(define pp_serial_18 (lambda (pp_serial_20) (pp_serial_0 Word pp_serial_20)))
+(: pp_serial_21 (Pi ((pp_serial_22 : Word)) Word))
+(define pp_serial_21 (lambda (pp_serial_23) (pp_serial_12 pp_serial_23)))
+PREPIE_CHECKED_SOURCE_END

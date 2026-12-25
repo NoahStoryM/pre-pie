@@ -1,0 +1,12 @@
+bad-self.rkt:2:34: pre-pie: forward or recursive mathematical declaration
+  in: self
+  location...:
+   bad-self.rkt:2:34
+  context...:
+   <checkout>/private/surface.rkt:664:7: demand
+   <checkout>/private/surface.rkt:362:2: compile-term
+   .../private/map.rkt:40:19: loop
+   <racket-runtime>/collects/racket/match/compiler.rkt:559:40: f599
+   <racket-runtime>/collects/racket/match/compiler.rkt:559:40: f702
+   <checkout>/private/surface.rkt:684:11: try-next
+   <checkout>/private/surface.rkt:656:0

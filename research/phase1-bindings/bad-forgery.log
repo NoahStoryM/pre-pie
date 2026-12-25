@@ -1,0 +1,7 @@
+bad-forgery.rkt:3:14: pre-pie: unbound mathematical name
+  in: forged
+  location...:
+   bad-forgery.rkt:3:14
+  context...:
+   <checkout>/private/surface.rkt:684:11: try-next
+   <checkout>/private/surface.rkt:656:0

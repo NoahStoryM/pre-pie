@@ -1,0 +1,6 @@
+host-builtin.rkt:3:0: pre-pie: mathematical binding is not a host expression
+  in: pie-refl
+  location...:
+   host-builtin.rkt:3:0
+  context...:
+   <racket-runtime>/collects/syntax/wrap-modbeg.rkt:46:4

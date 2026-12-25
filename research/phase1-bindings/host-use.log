@@ -1,0 +1,6 @@
+host-use.rkt:3:0: pre-pie: mathematical binding is not a host expression
+  in: (z 1)
+  location...:
+   host-use.rkt:3:0
+  context...:
+   <racket-runtime>/collects/syntax/wrap-modbeg.rkt:46:4

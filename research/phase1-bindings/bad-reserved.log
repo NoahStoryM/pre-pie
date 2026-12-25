@@ -1,0 +1,8 @@
+bad-reserved.rkt:3:14: pre-pie: reserved mathematical atom has a native binding
+  in: Word
+  location...:
+   bad-reserved.rkt:3:14
+  context...:
+   <checkout>/private/surface.rkt:362:2: compile-term
+   <checkout>/private/surface.rkt:684:11: try-next
+   <checkout>/private/surface.rkt:656:0

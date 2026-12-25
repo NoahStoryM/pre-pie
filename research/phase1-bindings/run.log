@@ -1,0 +1,22 @@
+Welcome to Racket v8.16 [cs].
+COMPILE_POS 4 (including intentionally invalid runtime source)
+PASS use
+PASS use-host-syntax-alias
+PASS use-host-rename
+PASS phase
+PASS host-inspection
+#(struct:math-binding ...)
+REJECT host-use
+REJECT host-builtin
+REJECT host-authentic
+REJECT bad-raw
+REJECT bad-phase1
+REJECT bad-self
+REJECT bad-forward
+REJECT bad-forgery
+REJECT bad-reserved
+REJECT bad-pi-alias
+REJECT bad-math-word
+REJECT bad-math-pi
+REJECT bad-unchecked
+PASS 5; REJECT 13; 4 compile-positive; runtime checker remains mandatory

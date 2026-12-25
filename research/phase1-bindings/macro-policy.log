@@ -1,0 +1,5 @@
+Racket CS 8.16, PREPIE_VERIFY_SOURCE=1, independent processes:
+use-math-macro=0 (local-lam / local-pi / local-word)
+use-host-macro-word-pi=0 (host Word/Pi unbound + caller-lam)
+bad-host-lambda-macro=1: native-host-macro.rkt:4:34: pre-pie: reserved mathematical operator has a native binding
+  in: lambda
