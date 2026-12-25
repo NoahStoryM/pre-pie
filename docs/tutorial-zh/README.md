@@ -187,7 +187,7 @@ python3 docs/tutorial-zh/run.py --recheck
 - `marked` 是构造器，`Marked` 是结构性类型名；`#:type-name` 必须明确写出且与构造器不同，不靠大小写猜测。实际类型是 `(Σ ([A : Type0] [x : A] [proof : (= A x x)]) Null)`。
 - `marked-A`、`marked-x`、`marked-proof` 是普通透明的 checked 函数，后两个结果类型依赖前面的投影。`(marked Word)` 可部分应用；它们也能作为普通参数。
 - 字段共享一个依赖环境。模式将已有证据取出，不需要 programmer 手写层层 split。空记录就是 Null，单字段记录仍有 Null 尾端。两个记录若同顺序的字段类型在对应绑定下定义相等，则其结构类型可转换；标签不赋予名义身份。
-- Marked 含有 A : Type0，是大类型，不可写为 `(: Marked Type0)`。这里类型名是局部结构 schema；名义 `struct` 仍待研究。
+- Marked 含有 A : Type0，是大类型，不可写为 `(: Marked Type0)`。这里类型名是可独立导出的结构 schema；名义 `struct` 仍待研究。
 
 **何时需要更多标注？** 直接注解且可见签名足够时，省略返回类型标注就像上面的 certificate。当前自动推断范围有限；例如 `(: read-carrier (Π ([p : Marked]) Type0))` 与 `(define (read-carrier q) ...)` 的参数名字不同，写 `(match q : Type0 [(marked A x proof) A])` 即可。宏展开后的变量匹配按该变量的词法绑定身份抽象返回类型；一般表达式（包括显式 ann）采用常值族。需要依赖一般表达式，可以先给它一个透明局部名字：
 
@@ -230,7 +230,17 @@ python3 docs/tutorial-zh/run.py --recheck
 
 完整文件：[provider](examples/05-provider.rkt)、[facade](examples/05-facade.rkt)、[client](examples/05-client.rkt)。
 
-Racket 的 `require/provide` 管理原生绑定；数学源码默认自动识别经由原生绑定引用的数学定义。例如 provider 的生成构造器/投影都是普通函数，可导出和重命名；当前**不能直接导出 Record schema 本身**，客户端可用结构等价的本地 schema 或显式 Σ 类型。重命名保留已检查的来源身份，不按拼写猜类型。
+Racket 的 `require/provide` 管理原生绑定；数学源码默认自动识别经由原生绑定引用的数学定义。provider 的类型名 `Marked`、普通生成构造器 `marked`、投影分别可用 provide 导出，互不强制。只导出类型名就能使用其结构类型，但不能直接引用未导出的构造器模式；只导出构造器，则可以调用它、按其词法身份匹配。重命名和前缀、重导出保留来源身份，不靠拼写猜类型。结构等价的本地 schema 或显式 Σ 仍可互用，并不产生名义类型。
+
+在三个实际文件中，provider 导出 `Marked` 与 `marked`，facade 将二者分别重命名为 `PublicMarked` 和 `public-marked`，客户端可以直接写：
+
+```racket
+(define (read-imported [p : PublicMarked])
+  : (= (marked-A p) (marked-x p) (marked-x p))
+  (match p [(public-marked A x proof) proof]))
+```
+
+[09-schema-export.rkt](examples/09-schema-export.rkt) 则只公开类型名。schema 被引用时仍需检查完整 G1 提供者闭包；不引入逐声明裁剪 (G2)，也不制造额外数学公理。
 
 透明 `define` 可以在正规化时展开；`define-opaque` 先完整检查正文，之后本模块和客户端都不能通过 δ 展开正文，只能依据其类型和身份使用它。provider 的例子：
 
@@ -294,7 +304,7 @@ Racket 的 `require/provide` 管理原生绑定；数学源码默认自动识别
 | 02、03、05、06、07 | 不能凭 refl 证明任意等式、使用私有证明入口、揭开 opaque 或假设 η |
 | 08、09、10 | 零元 λ 不是 thunk，pack 必须有预期类型，List 模式不能忽略错误尾端 |
 | 12、13 | type-name 必须明确，依赖字段证据必须符合类型 |
-| 14、15、16、17 | 当前表层限制：一般 motive 推断、schema 导出、无显式标注的顶层定义、名义 Struct |
+| 14、16、17 | 当前表层限制：一般 motive 推断、无显式标注的顶层定义、名义 Struct（旧 15 schema 导出已转为正例 09） |
 | 18、19、20 | Null 收缩不是判断 η；普通小类型库不接受大载体；积的同构不是类型定义相等 |
 
 检查器报错位置仍关联源码；内部规范名可能出现在诊断。**预算耗尽表示没有得到判断，不是数学反例。** 教程 runner 不把预算耗尽当作预期类型拒绝。

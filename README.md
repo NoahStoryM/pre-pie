@@ -115,7 +115,11 @@ introduction form is not exported. These conveniences do not add mathematical
 rules. There is no implicit η, equality reflection, function extensionality,
 proof irrelevance, UIP, or additional universe level.
 
-Racket's native require/provide, rename/re-export and hygienic
+Racket's native require/provide independently export structural Record type
+schemas, ordinary constructors/accessors and other checked definitions. Record
+patterns follow the constructor's lexical identity across rename/prefix/re-export;
+the type name is structural, not nominal or a new universe inhabitant.
+Native module bindings and hygienic
 `define-syntax-rule`/`define-syntax` provide the present surface abstraction;
 `for-syntax` retains Racket's phase semantics. The language
 does not yet have a general module-signature calculus, nominal records,

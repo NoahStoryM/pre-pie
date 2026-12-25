@@ -61,8 +61,9 @@
    先明确数学语义、作用域和可判定的保守拒绝边界，优先普通定义与 Racket 派生；
    不引入 Kernel typeof 或其他未批准功能。
 2. **模块和宏的抽象屏障。** 在现有 require/provide、rename/re-export、
-   opaque/transparent、词法遮蔽和独立身份正反例基础上，评估类型查询、
-   跨模块 schema、模块签名和版本契约。绑定身份不是数学相等。
+   opaque/transparent、词法遮蔽和独立身份正反例基础上，已将 [#85](https://github.com/NoahStoryM/pre-pie/pull/85)
+   跨模块结构 schema 候选纳入独立正式迁移，仍需维护者合并决策；后续才评估类型查询、
+   模块签名和版本契约。绑定身份不是数学相等。
    目前检查的是实际源闭包；不假设通用模块签名或可序列化认证。
 3. **正规化与共享。** 保留现有 syntactic normalizer 和预算做对照。
    先测大型依赖记录的重复代换、透明展开和证据大小，再比较 WHNF、

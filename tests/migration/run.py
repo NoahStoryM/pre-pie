@@ -288,6 +288,10 @@ with tempfile.TemporaryDirectory(prefix="pre-pie-migration-") as temp:
             env=formal_env,required=("PASS module bindings:",),timeout=600)
         run("typed-lambda-orthogonality", ["python3",HERE/"typed-lambda/run.py"],
             env=formal_env,required=("PASS typed lambda:",),timeout=600)
+        run("record-schema-cross-module",
+            ["python3",HERE/"record-schema/run.py","--racket",racket,
+             "--output",out/"record-schema","--jobs","2"],
+            env=formal_env,required=("PASS Record schema",),timeout=900)
         # Both modern fixtures and negative examples are now written with
         # Type0. The old reference language must see its original U tokens,
         # never the candidate spelling. Reverse only audited lines in copies.
@@ -358,6 +362,16 @@ with tempfile.TemporaryDirectory(prefix="pre-pie-migration-") as temp:
             run("history-original-negative-"+rel,[racket,src],env=collect_env(old_collection),
                 reject=diagnostic,source=src)
             src=migrated/"negative"/rel
+            if rel == "schema-export.rkt":
+                # The exact original still rejected above. This formal migration
+                # changes only the historical schema-export boundary; its
+                # existing Type0 spelling adapter is the sole source edit.
+                assert diagnostic == "provided identifier is not defined or required"
+                ordinary = trace("history-schema-export-formal",src,formal_env)
+                audited = trace("history-schema-export-formal-audit",src,formal_env,audit=True)
+                compare("history-schema-export-formal-source-audit",ordinary,audited)
+                independent_replay("history-schema-export-formal",audited)
+                continue
             run("history-negative-"+rel,[racket,src],env=formal_env | {"PREPIE_VERIFY_SOURCE":"1"},
                 reject=public_diagnostic(diagnostic),source=src)
     elif args.group=="math":
