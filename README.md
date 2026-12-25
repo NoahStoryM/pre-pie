@@ -88,7 +88,8 @@ The current Base derives arrows and automatic currying, explicitly typed
 anonymous lambdas, explicitly typed nested function headers, and inline or
 ascribed variable definitions from the same ordinary source
 checking path, Pair/Pairof,
-pack/car/cdr, first-class small-family cons, the contractible Null/null,
+pack/split, first-class explicit small-product cons/car/cdr and dependent
+cons*/car*/cdr*, the contractible Null/null,
 finite List*/List and dependent list*/list, anonymous `_` binders,
 structural dependent records, and restricted irrefutable matching. Public
 `refl` is a transparent first-class function over small types; its private
