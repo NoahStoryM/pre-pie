@@ -19,6 +19,19 @@ The tutorial runner tests the actual candidate collection and all positive/negat
 
 The construction suite (`tests/migration/constructions/run.py`) exercises public explicit ordinary cons/car/cdr and dependent cons*/car*/cdr* as checked ordinary functions and large checking-only pack, list*/list explicit and synthetic tails, sequential repeated identities, native macros evaluated once, cross-module aliases, and anonymous binder/refusal cases. The internally generated Null tail is protected in both arrow directions (it is neither an abstractable occurrence nor an anchor); explicit user occurrences are ordinary. Historical scoped equality uses the exact full closure. Unused automatic product-function imports may be omitted before source assembly; explicit or used dependencies are retained and checked. The pinned history stays byte-identical; only disposable fixture copies translate legacy projections to explicit Split motives to preserve exact scoped comparison. Raw `.pp` and the pinned kernel syntax are unchanged; no Base compatibility fallback remains.
 
+### Match binding migration
+
+`match-binding/run.py` verifies the migrated variable/general-expression rule,
+explicit ann as a constant anchor, lexical shadowing, large records, nested
+flat patterns, and macro-once behavior in scrutinee, explicit annotation,
+visible List shape, result type, and nested codomain. The previous
+`list-shadow` conservative rejection is now a scoped positive case; a real
+outer/inner type confusion remains a negative case. Old public explicit
+match motives are rejected. The history adapter changes selected copied
+fixtures only: direct variable motives become ordinary result annotations,
+and the general-expression motive is lowered to the same annotated nested
+Split core to preserve the exact scoped comparison. The pinned originals,
+the mathematical core, normalization and verifier remain unchanged.
 ### Native module binding migration (G1)
 
 The maintained language, examples and math library use native require/provide;
@@ -40,3 +53,10 @@ temporary candidate copies strip the two exact counted historical imports
 directives; the maintained client uses require directly, while its temporary
 reference copy restores the original imports registration. No declarations are
 filtered from exact scoped comparisons.
+
+The joint module/match acceptance adds imported opaque scrutinees with
+renamed aliases and private macro references, selection between distinct
+opaque identities, explicit ann as constant family, shadowing of native
+match/lambda/ann names, actual prefixed colon/List/Pi/lambda/match aliases,
+zero-stage matching, and the nested return-type macro-once case with
+renamed native syntax. It verifies both source modes and exact scoped output.

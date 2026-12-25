@@ -18,11 +18,11 @@
 (: mark-word (Π ([x : Word]) (-> (= Word x x) Marked)))
 (define mark-word (marked Word))
 
-; Explicit motive for an expression, not a simple local scrutinee.
+; Name an expression through an ordinary typed function for dependency.
 (define (from-expression [w : Word]) : (= Word w w)
-  (match (mark-word w (refl Word w))
-    #:motive (q (= (marked-A q) (marked-x q) (marked-x q)))
-    [(marked A x proof) proof]))
+  ((λ ([q : Marked]) : (= (marked-A q) (marked-x q) (marked-x q))
+     (match q [(marked A x proof) proof]))
+   (mark-word w (refl Word w))))
 
 (record point ([x : Word] [y : Word]) #:type-name Point)
 (record renamed ([a : Word] [b : Word]) #:type-name Renamed)

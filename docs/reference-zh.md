@@ -245,13 +245,12 @@ J 的 y、q 只绑定在 C 中，k 在原上下文中检查；对实际反身证
 |---|---|
 | `(match p [(marked A x pr) body])` | 单个不可失败、标识符字段模式，可用 `_` 通配符 |
 | `(match p : R [(marked A x pr) body])` | 显式结果类型 |
-| `(match p #:motive (z C) [(marked A x pr) body])` | 显式依赖 motive |
 | `(match-define (list x y) p)` | 局部只能在最终表达式前；首层在给定可见签名时可自动补目标 |
 | `(match-define (list x y) p : R)` | 局部显式目标类型的补救 |
 | 顶层 `(match-define (marked A x pr) p)` | 检查整个对象并生成普通投影绑定；不揭开 opaque |
 | 顶层 `(match-define (list x y) (ann p (List A B)))` | 非空 List 模式需要显式 scrutinee 形状 |
 
-List 模式要求精确长度和正确 Null 尾端。可见 List 类型的自动借用不会越过遮蔽其名称或类型中名称的新 λ 绑定组；此时需要正确的显式标注或避免该遮蔽。多个局部 match-define
+List 模式要求精确长度和正确 Null 尾端。宏展开后的变量 scrutinee 按绑定身份抽象返回类型（同一数学定义的导入别名共享其身份）；一般表达式及真正的数学 ann 语法使用常值族。如果 ann 名称被数学变量遮蔽，不会把普通函数调用当作显式标注，可用前缀访问原语法。需要依赖一般表达式或有选择地依赖时，用 fresh typed λ 命名或直接写 split；空模式沿用检查具体值的历史规则。可见 List 类型以已经展开的类型保留原词法身份；无法识别时显式标注。多个局部 match-define
 的后续层可能要显式写结果和可见 List 类型。当前不会一般性猜测依赖
 motive，没有字面量、多分支、可失败或任意嵌套模式，没有通用 let、
 begin、局部定义块或递归。细节见[教程](tutorial-zh/README.md)。

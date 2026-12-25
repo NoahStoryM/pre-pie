@@ -1,5 +1,5 @@
 #lang pre-pie
-; The outer p's type mentions the outer A. The bounded syntax adapter may
-; not insert that raw type below an inner binder which shadows A.
-(define ((invalid [A : U] [p : (List A)]) [A : U]) : Null
-  (match p [(list x) null]))
+; The List shape is now already compiled and keeps the outer scope.
+; Thus x cannot be used as a value of the unrelated inner type A.
+(define ((invalid [A : U] [p : (List A)]) [A : U]) : A
+  (match p [(list x) x]))

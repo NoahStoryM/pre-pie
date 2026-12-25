@@ -96,7 +96,9 @@ checking path, Pair/Pairof,
 pack/split, first-class explicit small-product cons/car/cdr and dependent
 cons*/car*/cdr*, the contractible Null/null,
 finite List*/List and dependent list*/list, anonymous `_` binders,
-structural dependent records, and restricted irrefutable matching. Public
+structural dependent records, and restricted irrefutable matching (ordinary
+result annotation or bounded expected-type checking; variable scrutinees
+abstract by binding identity, general expressions use constant families). Public
 `refl` is a transparent first-class function over small types; its private
 introduction form is not exported. These conveniences do not add mathematical
 rules. There is no implicit η, equality reflection, function extensionality,
