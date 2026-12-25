@@ -249,6 +249,8 @@ with tempfile.TemporaryDirectory(prefix="pre-pie-migration-") as temp:
         for directory in ("evidence","sharing"):
             run("historical-"+directory,["sh",exp/"checked-core"/directory/"run-regression.sh"],cwd=ref)
     elif args.group=="surface":
+        run("local-bindings-p0", ["python3",ROOT/"research/80-local-bindings/run.py"],
+            env=formal_env,required=("PASS local bindings:",),timeout=600)
         run("base-construction-migration", ["python3",HERE/"constructions/run.py"],
             env=formal_env,required=("PASS Base construction:",),timeout=600)
         run("explicit-pair-api", ["python3",HERE/"pair-interface/run.py"],
