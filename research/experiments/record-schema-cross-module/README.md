@@ -134,3 +134,26 @@ G1 提供方。源码和编译产物哈希保护。原 CI 仍在，在现有 CS9
    不使接口声明替代证明，不为大 Σ 增加特例或公理。
 
 独立 Sol 在初版发现导入 schema marker 被误当宿主 transformer：本地 `(LocalType)` 可折叠、导入 `(TypeName)` 却拒绝。仅在两个 native-transformer 分支排除真实 exported-schema marker；原宿主使用仍拒绝，既有类型应用判断保持。新增正反例和完整 trace 对照。尚未完成更新后的独立代理与远端 CI 最终验收。在维护者确认之前不合并、不发版。
+
+## 6. 历史验收的明确研究差分
+
+Racket CS9.3 run 51767182003 在旧历史负例 `schema-export.rkt` 处停止；
+已冻结的 reference 仍正确拒绝，而 #85 候选已经支持该语法。教程旧
+`15-schema-export.rkt` 同样属于这一已改变的候选边界。不能为了旧断言
+回退功能，也不应该跳过历史反例或改写冻结教程。
+
+新的 migration surface 路径先照旧核验原历史负例拒绝，再对同一个原例的
+既有 Type0 拼写迁移版本显式检查候选的 source/independent 两模式，
+比较精确 scoped Core 并直接重检。其他历史负例不变。docs CI 对旧教程
+runner 传入显式 `--record-schema-candidate`，只要求旧 15 号原文件在
+候选中转正并验证其全部 checked closures；其他所有教程正负例不变。
+不带此开关仍保留正式教程旧断言。根 README、正式教程和语言参考保持
+master 基线内容；本研究 README 记录候选的新增体验。可以在本研究分支
+运行：
+
+```bash
+python3 docs/tutorial-zh/run.py --recheck --record-schema-candidate
+```
+
+本轮只修正验收迁移差分，不改 schema 实现、Kernel 或数学语义。远端 CI
+尚待新候选的验证，未合并、未发布。
