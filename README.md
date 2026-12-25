@@ -8,9 +8,13 @@ the [design proposal](https://github.com/NoahStoryM/pre-racket/issues/185#issuec
 and the [core specification](spec/core.md).
 
 The repository now includes an installable Racket collection and
-`#lang pre-pie`. The [merged Base migration #70](https://github.com/NoahStoryM/pre-pie/pull/70)
-([3916adc1](https://github.com/NoahStoryM/pre-pie/tree/3916adc1c7f027d84437109aa04dd3696c3d814a))
-is the current development baseline. The language is still experimental; no release is implied.
+`#lang pre-pie`. The current development baseline is
+[10cc67e1](https://github.com/NoahStoryM/pre-pie/tree/10cc67e1bc75d31f25e64051898083758000091e):
+the [#70 Base migration](https://github.com/NoahStoryM/pre-pie/pull/70),
+[#73 explicit product functions](https://github.com/NoahStoryM/pre-pie/pull/73),
+[#76 match binding](https://github.com/NoahStoryM/pre-pie/pull/76), and
+[#77 native modules](https://github.com/NoahStoryM/pre-pie/pull/77) are merged.
+The language is still experimental; no release is implied.
 
 ## Getting started
 
@@ -47,6 +51,7 @@ normally silent. `Word` is an abstract small type, not a machine integer.
   [products](math/products.rkt) (swap, associativity, unit maps and pointwise
   inverse laws).
 - [Research roadmap after Stage 1](docs/research-roadmap.md).
+- [阶段收尾索引与推荐阅读顺序](docs/research-closeout-20261225.md).
 
 A mathematical library uses native Racket module imports. Checked definitions
 are recognized automatically when referenced in mathematical source:
@@ -60,7 +65,9 @@ are recognized automatically when referenced in mathematical source:
   (sym A a b p))
 ```
 
-Native require modifiers preserve lexical identity. Racket host values are
+Native require modifiers preserve lexical identity. The consumer retains the
+whole referenced provider checking unit (G1); native require still instantiates
+its modules. Racket host values are
 not mathematical definitions; a host macro that constructs mathematical syntax
 can explicitly import the corresponding Pre-Pie syntax bindings. The current
 module adapter does not implement arbitrary ordered top-level macro expansion
@@ -89,11 +96,11 @@ J). Conversion is α and compatible β/δ, including split and J β rules.
 Transparent definitions unfold; opaque definitions expose only their checked
 type and identity. Ascription is a checking aid erased before core reduction.
 
-The current Base derives arrows and automatic currying, explicitly typed
-anonymous lambdas, explicitly typed nested function headers, and inline or
-ascribed variable definitions from the same ordinary source
-checking path, Pair/Pairof,
-pack/split, first-class explicit small-product cons/car/cdr and dependent
+Base exposes the core pack/split rules directly and derives arrows and
+automatic currying, explicitly typed anonymous lambdas, explicitly typed
+nested function headers, and inline or ascribed variable definitions from
+the same ordinary source checking path, Pair/Pairof,
+first-class explicit small-product cons/car/cdr and dependent
 cons*/car*/cdr*, the contractible Null/null,
 finite List*/List and dependent list*/list, anonymous `_` binders,
 structural dependent records, and restricted irrefutable matching (ordinary
@@ -104,8 +111,9 @@ introduction form is not exported. These conveniences do not add mathematical
 rules. There is no implicit η, equality reflection, function extensionality,
 proof irrelevance, UIP, or additional universe level.
 
-Racket's native module bindings, import/rename/re-export and hygienic
-`define-syntax-rule` provide the present surface abstraction. The language
+Racket's native require/provide, rename/re-export and hygienic
+`define-syntax-rule`/`define-syntax` provide the present surface abstraction;
+`for-syntax` retains Racket's phase semantics. The language
 does not yet have a general module-signature calculus, nominal records,
 arbitrary pattern matching or motive inference, recursive lists, general
 `let` semantics or implicit conversion, Refine/Coarsen, propositional truncation, or a runtime

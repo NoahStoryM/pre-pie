@@ -1,6 +1,6 @@
 # Pre-Pie 入门：用 Base 写数学程序
 
-面向熟悉 Racket / Typed Racket 的程序员。学习重点是**普通定义、类型依赖、证明和派生语法**，而不是实现细节。本教程使用已合入 master 的阶段一正式 collection，保留 [#61 的隔离 Base 原型](https://github.com/NoahStoryM/pre-pie/pull/61) 的数学语义与 [研究汇流基线](https://github.com/NoahStoryM/pre-pie/tree/0b2051ecc0fd0459f1b114385de3bb2db1c1031e/docs/tutorial-zh-base-candidate) 的已验收内容，并新增普通数学库。它承接 [#45 的冻结中文教程（旧版，完整历史）](https://github.com/NoahStoryM/pre-pie/tree/0ee1e3ae10d9acd60398ae2879a82ba3aee09486/docs/tutorial-zh)。**本文档对应已合入 master 的 [Base 正式迁移 #70](https://github.com/NoahStoryM/pre-pie/pull/70)（[3916adc1](https://github.com/NoahStoryM/pre-pie/tree/3916adc1c7f027d84437109aa04dd3696c3d814a)），尚未发版。**
+面向熟悉 Racket / Typed Racket 的程序员。学习重点是**普通定义、类型依赖、证明和派生语法**，而不是实现细节。本教程使用已合入 master 的阶段一正式 collection，保留 [#61 的隔离 Base 原型](https://github.com/NoahStoryM/pre-pie/pull/61) 的数学语义与 [研究汇流基线](https://github.com/NoahStoryM/pre-pie/tree/0b2051ecc0fd0459f1b114385de3bb2db1c1031e/docs/tutorial-zh-base-candidate) 的已验收内容，并新增普通数学库。它承接 [#45 的冻结中文教程（旧版，完整历史）](https://github.com/NoahStoryM/pre-pie/tree/0ee1e3ae10d9acd60398ae2879a82ba3aee09486/docs/tutorial-zh)。**本文档对应正式开发基线 [10cc67e1](https://github.com/NoahStoryM/pre-pie/tree/10cc67e1bc75d31f25e64051898083758000091e)：[Base #70](https://github.com/NoahStoryM/pre-pie/pull/70) 后的 [显式积接口 #73](https://github.com/NoahStoryM/pre-pie/pull/73)、[match #76](https://github.com/NoahStoryM/pre-pie/pull/76) 和 [原生模块 #77](https://github.com/NoahStoryM/pre-pie/pull/77) 已合入，尚未发版。** [#70 历史基线 3916adc1](https://github.com/NoahStoryM/pre-pie/tree/3916adc1c7f027d84437109aa04dd3696c3d814a) 保留。
 
 ## 0. 运行和阅读方式
 
@@ -175,7 +175,7 @@ python3 docs/tutorial-zh/run.py --recheck
    (mark-word w (refl Word w))))
 ```
 
-这里 `mark-word` 是文件中已定义的部分应用。List 模式若看不见 `List ...` 形状，可给 scrutinee 写 `ann`。多个局部 match-define 的后续层可能还需普通 `: Result` 和可见 List 类型。跨 λ 组的可见类型使用已展开且保持绑定身份的类型；若无法辨认 List 形状，请显式标注。空模式沿用检查具体值的历史规则。当前不承诺通用 motive 推断；底层 split 保留显式 motive。
+这里 `mark-word` 是文件中已定义的部分应用。List 模式若看不见 `List ...` 形状，可给 scrutinee 写真正的数学 `ann`；但这会采用常值族，不自动依赖其内部变量。需要依赖时，优先使用已有变量与可见签名，或用上面的 fresh typed λ 命名。旧 `#:motive` 公开写法已取消。多个局部 match-define 的后续层可能还需普通 `: Result` 和可见 List 类型。跨 λ 组的可见类型使用已展开且保持绑定身份的类型；若无法辨认 List 形状，请显式标注。空模式沿用检查具体值的历史规则。当前不承诺通用 motive 推断；底层 split 保留显式 motive。
 
 ## 4. 相等证明：refl 不会替你猜定理
 
@@ -204,7 +204,7 @@ python3 docs/tutorial-zh/run.py --recheck
 
 Racket 的 `require/provide` 管理原生绑定；数学源码默认自动识别经由原生绑定引用的数学定义。例如 provider 的生成构造器/投影都是普通函数，可导出和重命名；当前**不能直接导出 Record schema 本身**，客户端可用结构等价的本地 schema 或显式 Σ 类型。重命名保留已检查的来源身份，不按拼写猜类型。
 
-透明 `define` 可以在正规化时展开；`define-opaque` 先检查正文，再在外部隐藏其正文。provider 的例子：
+透明 `define` 可以在正规化时展开；`define-opaque` 先完整检查正文，之后本模块和客户端都不能通过 δ 展开正文，只能依据其类型和身份使用它。provider 的例子：
 
 ```racket
 (: token Marked)
@@ -254,7 +254,7 @@ Racket 的 `require/provide` 管理原生绑定；数学源码默认自动识别
 3. `EndCategory` 是五字段依赖 Record：恒等箭头、复合、两个单位律和结合律。后面三条律依赖前两字段。构造器 `end-category` 只是普通函数，`associative-from` 用 match 取出依赖的结合律证据。
 4. `homE` 用前后复合实现 Hom 的反变/协变作用；`naturality` 与 `alpha-on-dup` 验证一个非恒等自然变换及其对角线计算。客户端通过重命名导入继续使用证明。
 
-这两个验收模块从 #61 基线原样迁移，不扩大数学库。它们是**具体单对象模型**的真实 checked 示例，ctp 仍是数学表达验收集，不是 Pre-Pie 为范畴论特制的 Kernel 或已经完整移植的库。
+这两个验收模块保留 #61 基线的数学定义与验收目标，并迁移到当前表层语法，不扩大数学库。它们是**具体单对象模型**的真实 checked 示例，ctp 仍是数学表达验收集，不是 Pre-Pie 为范畴论特制的 Kernel 或已经完整移植的库。
 
 ## 8. 遇到错误时
 
@@ -285,5 +285,7 @@ Racket 的 `require/provide` 管理原生绑定；数学源码默认自动识别
 | 最后一字段直接终止 | 每字段为 Σ head，固定 Null 尾端；这是表示差异，不是判断相等 |
 | 旧表层拒绝空 Sigma/空 record | 当前空 Σ 折叠；空记录对应 Null |
 | 独立签名为主 | 亦可内联具名/匿名 λ 及显式 ann 定义 |
+| 旧 `(imports ...)` | 原生 `require` 后直接引用数学绑定，不再重复登记 |
+| 旧 `match ... #:motive ...` | 普通 `: R` 或可见期待类型；需要选择性依赖时用 fresh typed λ 或显式 split |
 
-旧 #45 所用 collection、语法及验收记录依旧可独立取用；本教程没有覆盖或删除它。术语上，阶段一基线与 #70 Base 迁移均已合入 master，尚未发布版本；一般类型/依赖 motive 推断、透明局部 let 与直接应用特化、Refine/Coarsen、完整宇宙层级、线性资源、Storage 与运行后端都**未因此加入**。更深入可读 [历史原型说明](https://github.com/NoahStoryM/pre-pie/blob/0b2051ecc0fd0459f1b114385de3bb2db1c1031e/research/experiments/base-surface-next/README.md) 和 [冻结核心规范](../../spec/core.md)。
+旧 #45 所用 collection、语法及验收记录依旧可独立取用；本教程没有覆盖或删除它。阶段一、#70、#73、#76、#77 均已合入 master，尚未发布版本；一般类型/依赖 motive 推断、透明局部 let 与直接应用特化、Refine/Coarsen、完整宇宙层级、线性资源、Storage 与运行后端都**未因此加入**。更深入可读 [历史原型说明](https://github.com/NoahStoryM/pre-pie/blob/0b2051ecc0fd0459f1b114385de3bb2db1c1031e/research/experiments/base-surface-next/README.md) 和 [冻结核心规范](../../spec/core.md)。
