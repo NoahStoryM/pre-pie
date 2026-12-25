@@ -12,7 +12,7 @@
 ; These are ordinary small-type functions. Their laws are pointwise Id
 ; proofs, not function extensionality or definitional eta.
 (define (pair-swap [A : U] [B : U] [p : (Pair A B)]) : (Pair B A)
-  (pack (cdr p) (car p)))
+  (pack (cdr A B p) (car A B p)))
 
 (define (pair-swap-involutive [A : U] [B : U] [p : (Pair A B)])
   : (= (Pair A B) (pair-swap B A (pair-swap A B p)) p)
@@ -23,12 +23,14 @@
 (define (pair-assoc-left [A : U] [B : U] [C : U]
                          [p : (Pair A (Pair B C))])
   : (Pair (Pair A B) C)
-  (pack (pack (car p) (car (cdr p))) (cdr (cdr p))))
+  (pack (pack (car A (Pair B C) p) (car B C (cdr A (Pair B C) p)))
+        (cdr B C (cdr A (Pair B C) p))))
 
 (define (pair-assoc-right [A : U] [B : U] [C : U]
                           [p : (Pair (Pair A B) C)])
   : (Pair A (Pair B C))
-  (pack (car (car p)) (pack (cdr (car p)) (cdr p))))
+  (pack (car A B (car (Pair A B) C p))
+        (pack (cdr A B (car (Pair A B) C p)) (cdr (Pair A B) C p))))
 
 (define (pair-assoc-left-right [A : U] [B : U] [C : U]
                                [p : (Pair A (Pair B C))])
@@ -61,7 +63,7 @@
 (define (pair-unit-left-intro [A : U] [a : A]) : (Pair Null A)
   (pack null a))
 (define (pair-unit-left-elim [A : U] [p : (Pair Null A)]) : A
-  (cdr p))
+  (cdr Null A p))
 (define (pair-unit-left-intro-elim [A : U] [a : A])
   : (= A (pair-unit-left-elim A (pair-unit-left-intro A a)) a)
   (refl A a))
@@ -77,7 +79,7 @@
 (define (pair-unit-right-intro [A : U] [a : A]) : (Pair A Null)
   (pack a null))
 (define (pair-unit-right-elim [A : U] [p : (Pair A Null)]) : A
-  (car p))
+  (car A Null p))
 (define (pair-unit-right-intro-elim [A : U] [a : A])
   : (= A (pair-unit-right-elim A (pair-unit-right-intro A a)) a)
   (refl A a))
