@@ -2,7 +2,10 @@
 ; The underlying dependent pair, independently of record notation.
 (define (bundle [x : Word]) : (Σ ([A : U]) A)
   (pack Word x))
-(define (choose [p : (Σ ([A : U]) A)]) : (car p) (cdr p))
+(define (bundle-carrier [p : (Σ ([A : U]) A)]) : U
+  (split p (z U) ((A x) A)))
+(define (choose [p : (Σ ([A : U]) A)]) : (bundle-carrier p)
+  (split p (z (bundle-carrier z)) ((A x) x)))
 
 (record marked
   ([A : U] [x : A] [proof : (= A x x)])

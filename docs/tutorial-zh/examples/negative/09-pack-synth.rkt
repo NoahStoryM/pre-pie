@@ -1,3 +1,3 @@
 #lang pre-pie
 (define (bad [x : Word]) : Word
-  (car (pack x null)))
+  (split (pack x null) (z Word) ((a b) a)))

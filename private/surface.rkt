@@ -7,7 +7,8 @@
          define-syntax-rule refl
          (rename-out [null-type Null] [null-value null]
                      [pie-List List] [pie-List* List*] [pie-list list] [pie-list* list*]
-                     [pie-cons cons] [pie-Pairof Pairof]))
+                     [pie-pair cons*] [pie-first car*] [pie-second cdr*]
+                     [pie-cons cons] [pie-car car] [pie-cdr cdr] [pie-Pairof Pairof]))
 
 ;; A binding is a checked graph node and its private canonical stock name.
 ;; Only native binding origins registered by imports can enter the resolver.
@@ -85,13 +86,51 @@
 (define null-value (cadr null-terms))
 ;; Native hygienic macros: no new kernel syntax for variable arity.
 ;; Checked ordinary small-family constructor; its body uses existing pack.
+(define pair-key (gensym 'cons*))
+(define pie-pair
+  (car (initialize '() '() (list pair-key)
+                   (list (datum->syntax #f
+                           `(: ,pair-key (Pi ([A : U] [a : A] [F : (-> A U)] [b : (F a)])
+                                           (Sigma ([x : A]) (F x)))))
+                         (datum->syntax #f `(define ,pair-key (lambda (A a F b) (pack a b))))))))
+;; Small-family operations. All are transparent checked term descriptors.
+(define first-key (gensym 'car*))
+(define pie-first
+  (car (initialize '() '() (list first-key)
+         (list (datum->syntax #f
+                 `(: ,first-key (Pi ([A : U] [F : (-> A U)] [p : (Sigma ([x : A]) (F x))]) A)))
+               (datum->syntax #f
+                 `(define ,first-key (lambda (A F p) (split p (z A) ((x y) x)))))))))
+(define second-key (gensym 'cdr*))
+(define pie-second
+  (car (initialize (list pie-first) (list first-key) (list second-key)
+         (list (datum->syntax #f
+                 `(: ,second-key (Pi ([A : U] [F : (-> A U)] [p : (Sigma ([x : A]) (F x))])
+                                     (F (,first-key A F p)))))
+               (datum->syntax #f
+                 `(define ,second-key (lambda (A F p)
+                     (split p (z (F (,first-key A F z))) ((x y) y)))))))))
 (define cons-key (gensym 'cons))
 (define pie-cons
-  (car (initialize '() '() (list cons-key)
-                   (list (datum->syntax #f
-                           `(: ,cons-key (Pi ([A : U] [a : A] [F : (-> A U)] [b : (F a)])
-                                           (Sigma ([x : A]) (F x)))))
-                         (datum->syntax #f `(define ,cons-key (lambda (A a F b) (pack a b))))))))
+  (car (initialize (list pie-pair) (list pair-key) (list cons-key)
+         (list (datum->syntax #f
+                 `(: ,cons-key (Pi ([A : U] [a : A] [B : U] [b : B]) (Pair A B))))
+               (datum->syntax #f
+                 `(define ,cons-key (lambda (A a B b) (,pair-key A a (lambda (z) B) b))))))))
+(define car-key (gensym 'car))
+(define pie-car
+  (car (initialize (list pie-first) (list first-key) (list car-key)
+         (list (datum->syntax #f
+                 `(: ,car-key (Pi ([A : U] [B : U] [p : (Pair A B)]) A)))
+               (datum->syntax #f
+                 `(define ,car-key (lambda (A B p) (,first-key A (lambda (z) B) p))))))))
+(define cdr-key (gensym 'cdr))
+(define pie-cdr
+  (car (initialize (list pie-second) (list second-key) (list cdr-key)
+         (list (datum->syntax #f
+                 `(: ,cdr-key (Pi ([A : U] [B : U] [p : (Pair A B)]) B)))
+               (datum->syntax #f
+                 `(define ,cdr-key (lambda (A B p) (,second-key A (lambda (z) B) p))))))))
 (define-syntax (pie-List* stx)
   (syntax-case stx ()
     [(_) (raise-syntax-error 'List* "expected at least the tail type" stx)]
@@ -119,7 +158,7 @@
           [(free-identifier=? op #'pie-list*) 'explicit]
           [else #f]))
   (define atoms '(U Word))
-  (define specials '(Pi Π Sigma Σ lambda λ J split Pair pack car cdr Id = -> → ann))
+  (define specials '(Pi Π Sigma Σ lambda λ J split Pair pack Id = -> → ann))
   (define (like s d) (datum->syntax s d s s))
   (define (fresh s) (like s (gensym (syntax-e s))))
   (define (local-ref x env)
@@ -170,7 +209,7 @@
   (define (schema-by-ctor id records)
     (for/or ([p records]) (and (free-identifier=? id (schema-ctor (cdr p))) (cdr p))))
   (define (namespace-ref x globals records)
-    (or (memq (syntax-e x) '(Null null refl cons List List* list list* Pairof _))
+    (or (memq (syntax-e x) '(Null null refl cons* car* cdr* cons car cdr List List* list list* Pairof _))
         (global-ref x globals) (global-ref x records)))
   (define (replace-identities stx mapping)
     (cond [(identifier? stx)
@@ -623,7 +662,7 @@
                 ;; Only the same bounded visible-result adapter already
                 ;; used for declared bodies; never guess a general motive.
                 (like s (list 'ann (go (add-result-annotation e t)) (go t)))]
-               [(list* (? (lambda (n) (memq n '(Pair pack car cdr Id -> → ann)))) args)
+               [(list* (? (lambda (n) (memq n '(Pair pack Id -> → ann)))) args)
                 (like s (cons op (map go args)))]
                [(list* (? (lambda (n) (memq n specials))) _)
                 (raise-syntax-error 'pre-pie "malformed mathematical form" s)]
@@ -640,7 +679,7 @@
          (foldr (lambda (id imports)
                  (if (ormap (lambda (x) (free-identifier=? x id)) imports)
                      imports (cons id imports)))
-                given (list #'refl #'null-type #'null-value #'pie-cons)))
+                given (list #'refl #'null-type #'null-value #'pie-pair #'pie-first #'pie-second #'pie-cons #'pie-car #'pie-cdr)))
        (define-values (import-keys _) (bind imports '() stx))
        (define globals (map cons imports import-keys))
        (define records '())
@@ -787,7 +826,8 @@
          (ormap walk out))
        (define chosen
          (for/list ([id imports] [key import-keys]
-                    #:when (or (not (free-identifier=? id #'pie-cons))
+                    #:when (or (not (ormap (lambda (x) (free-identifier=? id x))
+                                           (list #'pie-pair #'pie-first #'pie-second #'pie-cons #'pie-car #'pie-cdr)))
                                (ormap (lambda (x) (free-identifier=? x id)) given)
                                (mentioned? key)))
            (cons id key)))
