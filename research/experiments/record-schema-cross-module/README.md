@@ -44,7 +44,7 @@ Signature = 依赖 Record；Unit = 依赖函数；Linking = 应用。由原生
 访问器。用户可独立选择导出哪些名字。仅导入类型名时可以使用已有的
 `Record`、`make-record`、`make-record/named`、`get` 和 `with-record`；
 不凭空引入构造器/访问器的名称。仅导入构造器时，其真实绑定可用于模式，不
-凭空导入类型名或其他访问器。重命名、前缀、选择导入、排除、重导出由
+凭空导入类型名或其他访问器。依照原本地 Record 的零元折叠规则，`(CellAPI)` 与 `CellAPI` 完全相同；非空应用并非类型函数。重命名、前缀、选择导入、排除、重导出由
 Racket 自己解释。字段名是 schema 的结构标签而不是第二套模块命名空间。
 结构相同、标签不同的两个 Record 仍数学可转换，构造器模式只提供结构分解，
 不授予名义身份。
@@ -102,12 +102,12 @@ python research/experiments/record-schema-cross-module/run.py \
 ```
 
 运行器创建临时真实 collection，核对来源，并复制 fixture，禁止覆盖结果目录。
-运行 11 正例、21 反例，每个两种模式；独立重检 stdout 标志必须对应每个
-checked closure；11 个最终 closure 再直接交给冻结的 `replay-source.rkt`
-重放。两种模式的 `core-schema` vs `core-explicit` 完整输出逐字节比较。
+运行 13 正例、23 反例，每个两种模式；独立重检 stdout 标志必须对应每个
+checked closure；13 个最终 closure 再直接交给冻结的 `replay-source.rkt`
+重放。两种模式的 `core-schema` vs `core-explicit` 完整输出逐字节比较。另将直接/rename/prefix/re-export 的 `(TypeName)` 零元折叠与裸名称逐字节比较；非空类型应用和宿主表达式仍拒绝。
 类型名-only 依赖闭包固定为 13 声明，包含提供方私有依赖与未显式导入的
 实例。先独立冷编译提供方、再在新进程从未编译消费者重新展开 schema
-（四个消费者必须准确复现原 trace），然后冷编译并重验所有正例以及错误
+（五个消费者必须准确复现原 trace），然后冷编译并重验所有正例以及错误
 G1 提供方。源码和编译产物哈希保护。原 CI 仍在，在现有 CS9.3 surface 验收中另增仅本研究的一步；本地可使用实际 CS8.16 + compiler-lib，不冒充 9.3。
 
 关键样例：
@@ -133,4 +133,4 @@ G1 提供方。源码和编译产物哈希保护。原 CI 仍在，在现有 CS9
 4. 薄密封先独立研究，不与 schema 导出耦合。本研究不更改 opaque 数学语义，
    不使接口声明替代证明，不为大 Σ 增加特例或公理。
 
-尚未完成独立代理与远端 CI 最终验收。在维护者确认之前不合并、不发版。
+独立 Sol 在初版发现导入 schema marker 被误当宿主 transformer：本地 `(LocalType)` 可折叠、导入 `(TypeName)` 却拒绝。仅在两个 native-transformer 分支排除真实 exported-schema marker；原宿主使用仍拒绝，既有类型应用判断保持。新增正反例和完整 trace 对照。尚未完成更新后的独立代理与远端 CI 最终验收。在维护者确认之前不合并、不发版。

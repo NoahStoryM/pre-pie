@@ -6,7 +6,7 @@ p=argparse.ArgumentParser();p.add_argument('--racket',default='racket');p.add_ar
 RACKET=str(Path(shutil.which(args.racket) or args.racket).resolve());RACO=str(Path(RACKET).parent/'raco')
 out=args.output.resolve();out.mkdir(parents=True,exist_ok=False);logs=out/'logs';logs.mkdir()
 pos=('client','type-only','ctor-only','reexport-client','nested-client','macro-client',
-     'copied-client','sealed-client','structural','core-schema','core-explicit')
+     'copied-client','sealed-client','structural','core-schema','core-explicit','zero-bare','zero-fold')
 neg={
  'wrong-law':'type mismatch','phase':'unbound mathematical name','excluded':'unbound mathematical name',
  'missing-ctor':'unknown record/List constructor pattern','shadow-type':'unknown record',
@@ -17,7 +17,9 @@ neg={
  'host-use':'record schema is not a host expression','forward':'unbound mathematical name',
  'phase-copy':'syntax-local-value: unbound identifier','seal-refl':'type mismatch',
  'seal-rep':'pack requires a Sigma type','duplicate-type':'duplicate mathematical/type binding',
- 'no-private':'unbound mathematical name'}
+ 'no-private':'unbound mathematical name',
+ 'nonempty-type-application':'application operator does not have a Pi type',
+ 'host-zero-use':'record schema is not a host expression'}
 def need(ok,msg):
  if not ok:raise RuntimeError(msg)
 def sha(p):return hashlib.sha256(p.read_bytes()).hexdigest()
@@ -69,19 +71,24 @@ with tempfile.TemporaryDirectory(prefix='prepie81-component-') as d:
  need((out/'type-only-1.pp').read_text().count('(: ')==13,'schema-only import retains complete provider closure')
  records.append({'tag':'exact-core-source-contrast','trace_sha':sha(out/'core-schema-1.pp')})
  print('PASS imported schema vs explicit Sigma: byte-identical checked source in both modes',flush=True)
+ for audit in (0,1):
+  need((logs/f'zero-bare-{audit}.stdout').read_bytes()==(logs/f'zero-fold-{audit}.stdout').read_bytes(),
+       'imported direct/renamed/prefixed/reexported zero-fold exact trace')
+ records.append({'tag':'exact-schema-zero-fold-contrast','trace_sha':sha(out/'zero-fold-1.pp')})
+ print('PASS imported schema zero-fold aliases: exact checked source in both modes',flush=True)
  (out/'source-receipt.json').write_text(json.dumps({'version':version,'records':records,'fixture_hashes':source},sort_keys=True,indent=2)+'\n')
  # Provider-only compiled artifacts first; consumer source is still cold.
  # This exercises deserialization of the *schema payload*, not merely
  # runtime use of a previously elaborated compiled consumer.
  provider_env=env|{'PREPIE_PRINT_EXPANSION':'0','PREPIE_VERIFY_SOURCE':'0'}
- providers=('provider','nested-provider','facade','reexport','alias-provider')
+ providers=('provider','nested-provider','facade','reexport','alias-provider','zero-facade','zero-provider')
  r=subprocess.run([RACO,'make',*(str(cases/(name+'.rkt')) for name in providers)],
                   env=provider_env,cwd=ROOT,capture_output=True,text=True,timeout=240)
  (logs/'provider-raco-make.log').write_text(r.stdout+r.stderr)
  need(r.returncode==0,'provider-only compile '+r.stderr)
  provider_zo={str(p.relative_to(cases)):sha(p) for p in sorted(cases.rglob('*.zo'))}
  need(provider_zo,'provider compiled artifacts')
- for name in ('client','type-only','nested-client','copied-client'):
+ for name in ('client','type-only','nested-client','copied-client','zero-fold'):
   need(not (cases/'compiled'/(name+'_rkt.zo')).exists(),'consumer is still source-cold')
   records.append(run((name,True,None,'compiled-provider-')))
   need((out/('compiled-provider-'+name+'-1.pp')).read_bytes()==(out/(name+'-1.pp')).read_bytes(),'deserialized schema exact trace '+name)
@@ -100,4 +107,4 @@ with tempfile.TemporaryDirectory(prefix='prepie81-component-') as d:
  need(compiled=={str(p.relative_to(cases)):sha(p) for p in sorted(cases.rglob('*.zo'))},'compiled files immutable after run')
  need(source==fingerprint(cases),'all fixtures unchanged')
  (out/'receipt.json').write_text(json.dumps({'classification':'RECORD_SCHEMA_CROSS_MODULE_RESEARCH','version':version,'source_positive':len(pos),'source_negative':len(neg),'modes':2,'direct_independent_traces':len(pos),'provider_only_compiled_artifacts':provider_zo,'compiled_artifacts':compiled,'records':records,'fixture_hashes':source},sort_keys=True,indent=2)+'\n')
- print('PASS Record schema',len(pos),'positive +',len(neg),'negative in two modes;',len(pos),'direct replays;',len(pos)+5,'compiled checks',flush=True)
+ print('PASS Record schema',len(pos),'positive +',len(neg),'negative in two modes;',len(pos),'direct replays;',len(pos)+6,'compiled checks',flush=True)

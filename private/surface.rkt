@@ -713,7 +713,7 @@
            (and (not (local-ref op locals)) (not (global-ref op globals))
                 (not (keyword op)) (not (list-mode op))
                 (binding-value op)))
-         (if (and (procedure? tr) (not (math-binding? tr)))
+         (if (and (procedure? tr) (not (math-binding? tr)) (not (exported-schema? tr)))
              (outer-expand (syntax-local-apply-transformer tr op 'expression #f t) (sub1 left)) t)]
         [_ t]))
     (define (compile-list args mode)
@@ -791,7 +791,8 @@
             [(and (identifier? op) (not (local-ref op locals)) (not (global-ref op globals))
                   (list-mode op))
              (compile-list rest (list-mode op))]
-            [(and (procedure? transformer) (not (math-binding? transformer)))
+            [(and (procedure? transformer) (not (math-binding? transformer))
+                  (not (exported-schema? transformer)))
              (go (syntax-local-apply-transformer transformer op 'expression #f s))]
             [else
              (match (cons head rest)
