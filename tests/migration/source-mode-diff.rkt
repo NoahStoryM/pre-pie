@@ -1,0 +1,61 @@
+#lang racket/base
+(require racket/port racket/list racket/match)
+;; Two actual source engines, old frozen reference and new default-off
+;; path. Compare canonical scoped types/bodies over a declaration identity
+;; bijection, not printed mathematical names or normalized approximations.
+(define args (vector->list (current-command-line-arguments)))
+(unless (>= (length args) 3) (error 'usage "reference candidate paths..."))
+(define roots (map path->complete-path (take args 2)))
+(define (make-engine root)
+  (define (from file name) (dynamic-require (build-path root file) name))
+  (define elaborate (from "private/check.rkt" 'elaborate))
+  (define lookup (from "private/check.rkt" 'lookup-declaration))
+  (define id (from "private/check.rkt" 'binding-id))
+  (define type (from "private/check.rkt" 'binding-type))
+  (define body (from "private/check.rkt" 'binding-body))
+  (define transparent? (from "private/check.rkt" 'binding-transparent?))
+  (define reject? (from "private/check.rkt" 'exn:fail:pre-pie?))
+  (define budget? (from "private/normalize.rkt" 'exn:fail:budget?))
+  (define with-budget (from "private/normalize.rkt" 'call-with-budget))
+  (define global? (from "private/core.rkt" 'Global?))
+  (define global-id (from "private/core.rkt" 'Global-id))
+  (lambda (forms budget)
+    (with-handlers ([reject? (lambda (e) (list 'reject (exn-message e)))]
+                    [budget? (lambda (e) '(no-judgment))])
+      (define-values (sig names) (with-budget budget (lambda () (elaborate forms))))
+      (define entries (map (lambda (name) (lookup sig name)) names))
+      (define indices (for/hasheq ([b entries] [i (in-naturals)]) (values (id b) i)))
+      (define (canonical t)
+        (cond [(not t) #f]
+              [(global? t) (list 'Global (hash-ref indices (global-id t)))]
+              [(struct? t) (for/list ([part (in-vector (struct->vector t))])
+                             (if (struct? part) (canonical part) part))]
+              [else (error 'canonical "unexpected core term")]))
+      (list 'accepted
+            (for/list ([b entries] [name names])
+              (list name (transparent? b) (canonical (type b)) (canonical (body b))))))))
+(define engines (map make-engine roots))
+(define (compare label forms budget expected)
+  (define results (map (lambda (run) (run forms budget)) engines))
+  (unless (and (equal? (first results) (second results))
+               (eq? (caar results) expected))
+    (error 'source-mode-diff "~a: ~s" label results))
+  (printf "PASS source-mode off ~a ~a\n" label expected))
+(for ([path (drop args 2)])
+  (define forms (call-with-input-file path (lambda (in) (port->list (lambda (p) (read-syntax path p)) in))))
+  (compare path forms 100000000 'accepted)
+  (compare (string-append path "/budget-0") forms 0 'no-judgment))
+(define (syntax-forms ds) (map (lambda (d) (datum->syntax #f d)) ds))
+(for ([case
+       '((self-type ((: Impossible U) (define Impossible U)))
+         (false-refl ((: Impossible (Pi ([x : Word] [y : Word]) (Id Word x y))) (define (Impossible x y) refl)))
+         (recursive ((: f (-> Word Word)) (define (f w) (f w))))
+         (unavailable-private ((: f (-> Word Word)) (define (f w) (#%local-definitions ((q w)) q)))) )])
+  (compare (car case) (syntax-forms (cadr case)) 100000000 'reject))
+(compare 'ordinary-marker-like-name
+         (syntax-forms '((: #%local-definitions (-> Word Word Word))
+                         (define (#%local-definitions x y) x)
+                         (: f (-> Word Word))
+                         (define (f w) (#%local-definitions w w))))
+         100000000 'accepted)
+(displayln "PASS frozen source-mode off scoped+behavior differential")

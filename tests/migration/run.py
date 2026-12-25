@@ -226,11 +226,36 @@ with tempfile.TemporaryDirectory(prefix="pre-pie-migration-") as temp:
         origin("formal-origin",formal_env,ROOT/"lang/reader.rkt")
         origin("reference-origin",collect_env(old_collection),old_collection/"pre-pie/lang/reader.rkt")
     if args.group=="core":
-        for file in ("main.rkt","private/core.rkt","private/check.rkt","private/normalize.rkt",
+        for file in ("main.rkt","private/core.rkt","private/normalize.rkt",
                      "tests/core-test.rkt","tests/cli.sh"):
             expected = subprocess.check_output(["git","-C",str(ref),"show",MASTER+":"+file])
             if (ROOT/file).read_bytes()!=expected:
                 raise SystemExit("frozen file changed: "+file)
+        # #80 changes only source judgment hooks. Reverse the reviewed
+        # migration patch on copied files, then require exact frozen bytes.
+        with tempfile.TemporaryDirectory(prefix="source-local-hook-audit-") as td:
+            frozen_copy=Path(td); (frozen_copy/"private").mkdir()
+            for f in ("private/check.rkt","private/evidence-source.rkt"):
+                shutil.copyfile(ROOT/f,frozen_copy/f)
+            subprocess.run(["git","apply","--reverse","--unidiff-zero",str(HERE/"source-local-hooks.patch")],
+                           cwd=frozen_copy,check=True)
+            expected=subprocess.check_output(["git","-C",str(ref),"show",MASTER+":private/check.rkt"])
+            if (frozen_copy/"private/check.rkt").read_bytes()!=expected:
+                raise SystemExit("source checker outside reviewed hooks changed")
+            if hashlib.sha256((frozen_copy/"private/evidence-source.rkt").read_bytes()).hexdigest()!="b7dc105f6caf73196602b093129ae1386a1f0605ae3f4262db0d2cb791bb87a4":
+                raise SystemExit("source evidence producer outside reviewed hooks changed")
+        for f,h in {
+            "kernel.rkt":"fa2acf17c6bf2c7eb17320481eade160f26f3ac786f47466f74bf2c77e1f0f33",
+            "private/checked-core.rkt":"2fb3d404089dc65c8e76122c4d729b178c9fe4d7ec4d3dbe1cb4a0204094952d",
+            "private/scoped-evidence.rkt":"18511a241e8fe85f2f63d06b2665ed38d228231df260e2feb5bcdb5756911179",
+            "private/precise-evidence.rkt":"1c2d6a12c1e2698d220b380bb03e12dbb190133a2cf5e3f2df95ae66f1255f92",
+            "private/evidence.rkt":"c5de11bfc62188e88bc9d512f02b918ecb70c1e26ebcd575b01652104d426b39",
+        }.items():
+            if hashlib.sha256((ROOT/f).read_bytes()).hexdigest()!=h:
+                raise SystemExit("frozen independent core/evidence file changed: "+f)
+        run("frozen-source-mode-off", [racket,HERE/"source-mode-diff.rkt",ref,ROOT,
+            ROOT/"examples/four.pp",ROOT/"examples/pairs.pp",ROOT/"examples/identity.pp",
+            HERE/"fixtures/ordinary.pp"],required=("PASS frozen source-mode off scoped+behavior differential",))
         run("core-rackunit",[raco,"test",ROOT/"tests/core-test.rkt"],required=("156 tests passed",))
         run("legacy-cli",["bash","tests/cli.sh"])
         run("raw-ordinary",[racket,ROOT/"main.rkt",HERE/"fixtures/ordinary.pp"])
@@ -249,6 +274,8 @@ with tempfile.TemporaryDirectory(prefix="pre-pie-migration-") as temp:
         for directory in ("evidence","sharing"):
             run("historical-"+directory,["sh",exp/"checked-core"/directory/"run-regression.sh"],cwd=ref)
     elif args.group=="surface":
+        run("local-bindings-p0", ["python3",ROOT/"research/80-local-bindings/run.py"],
+            env=formal_env,required=("PASS local bindings:",),timeout=600)
         run("base-construction-migration", ["python3",HERE/"constructions/run.py"],
             env=formal_env,required=("PASS Base construction:",),timeout=600)
         run("explicit-pair-api", ["python3",HERE/"pair-interface/run.py"],

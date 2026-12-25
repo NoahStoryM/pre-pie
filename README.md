@@ -101,7 +101,8 @@ type and identity. Ascription is a checking aid erased before core reduction.
 
 Base exposes the core pack/split rules directly and derives arrows and
 automatic currying, explicitly typed anonymous lambdas, explicitly typed
-nested function headers, and inline or ascribed variable definitions from
+nested function headers, inline or ascribed variable definitions, and
+nonrecursive transparent local let/let*/internal definitions from
 the same ordinary source checking path, Pair/Pairof,
 first-class explicit small-product cons/car/cdr and dependent
 cons*/car*/cdr*, the contractible Null/null,
@@ -118,8 +119,8 @@ Racket's native require/provide, rename/re-export and hygienic
 `define-syntax-rule`/`define-syntax` provide the present surface abstraction;
 `for-syntax` retains Racket's phase semantics. The language
 does not yet have a general module-signature calculus, nominal records,
-arbitrary pattern matching or motive inference, recursive lists, general
-`let` semantics or implicit conversion, Refine/Coarsen, propositional truncation, or a runtime
+arbitrary pattern matching or motive inference, recursive lists, fully general large-type formation with local definitions, immediate-lambda
+application specialization or implicit conversion, Refine/Coarsen, propositional truncation, or a runtime
 backend. The ctp examples are acceptance tests of mathematical expression,
 not a complete category library. PreRacket/Storage, resource semantics and
 cross-language execution remain research directions, not installed features.

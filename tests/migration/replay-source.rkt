@@ -2,6 +2,7 @@
 (require racket/cmdline racket/port
          "../../elaborator.rkt" (only-in "../../kernel.rkt" verified?))
 (define budget 1000000)
+(define surface-locals? #f)
 (define (forms path)
   (call-with-input-file path
     (lambda (port)
@@ -13,9 +14,10 @@
 (command-line #:once-each
   [("--budget") n "Separate maximum for each source/producer/verifier/comparison stage"
                 (set! budget (string->number n))]
+  [("--surface-locals") "Explicitly replay Base private local-definition source traces" (set! surface-locals? #t)]
   #:args paths
   (for ([path paths])
-    (define checked (check-source (forms path) #:budget budget))
+    (define checked (check-source (forms path) #:budget budget #:surface-locals? surface-locals?))
     (define verified (verify-source checked #:producer-budget budget
                                             #:verification-budget budget
                                             #:comparison-budget budget))

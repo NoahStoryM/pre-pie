@@ -1,6 +1,7 @@
 #lang racket/base
 (require racket/match
          (prefix-in old: "private/check.rkt")
+         "private/source-locals.rkt"
          (only-in "private/normalize.rkt" [call-with-budget n:call-with-budget])
          (prefix-in ev: "private/evidence-source.rkt")
          (prefix-in se: "private/scoped-evidence.rkt")
@@ -16,25 +17,29 @@
          (struct-out exn:fail:budget)
          (struct-out exn:fail:core))
 ;; A source-checked handle contains the exact syntax-object sequence accepted
-;; by the frozen checker and its immutable ordered identity snapshot.
+;; by the source checker and its immutable ordered identity snapshot.
 ;; Neither handle constructor nor signature/entries are public.
-(struct source-checked (forms entries))
+(struct source-checked (forms entries local?))
 (struct exn:fail:verification exn:fail (stage source) #:transparent)
 (define (disagree stage stx msg)
   (raise (exn:fail:verification (format "pre-pie verification (~a): ~a" stage msg)
                                 (current-continuation-marks) stage stx)))
-(define (check-source forms #:budget [budget 1000000])
+(define (check-source forms #:budget [budget 1000000] #:surface-locals? [local? #f])
   (unless (and (list? forms) (andmap syntax? forms))
     (raise-argument-error 'check-source "(listof syntax?)" forms))
   (unless (exact-nonnegative-integer? budget)
     (raise-argument-error 'check-source "exact-nonnegative-integer?" budget))
-  ;; Copy the list spine, retain the original scoped syntax objects. Base
+  (unless (boolean? local?) (raise-argument-error 'check-source "boolean?" local?))
+  ;; Explicit capability for private Base source markers; ordinary raw API
+  ;; defaults to the historical grammar. Copy the list spine. Base
   ;; supplies the already resolved ordinary declaration closure just once.
   (define snapshot (for/list ([f forms]) f))
   (define-values (sig names)
-    (n:call-with-budget budget (lambda () (old:elaborate snapshot))))
+    (call-with-source-locals local?
+      (lambda () (n:call-with-budget budget (lambda () (old:elaborate snapshot))))))
   (source-checked snapshot
-    (for/list ([name names]) (old:lookup-declaration sig name))))
+    (for/list ([name names]) (old:lookup-declaration sig name))
+    local?))
 (define (source-checked-declarations checked)
   (map old:binding-name (source-checked-entries checked)))
 
@@ -83,7 +88,7 @@
   ;; Opaque bodies were discarded by source checking and must never be
   ;; revealed by a checked signature. To compare the actual source RHS before
   ;; opacity hides it, replay the same ordinary source prefix through the
-  ;; unchanged checker. This separate budget is explicit, never a retry.
+  ;; same source mode. This separate budget is explicit, never a retry.
   (when (ormap (lambda (b) (not (old:binding-transparent? b))) entries)
     (n:call-with-budget budget
       (lambda ()
@@ -121,22 +126,26 @@
   ;; Distinct budgets; no silent escalation or fallback. The producer is
   ;; independently applied to exactly the stored source syntax sequence.
   (define-values (unused-sig raw)
-    (with-handlers ([ev:exn:fail:pre-pie?
+    (call-with-source-locals (source-checked-local? checked)
+     (lambda ()
+     (with-handlers ([ev:exn:fail:pre-pie?
                      (lambda (e) (disagree 'producer (ev:exn:fail:pre-pie-source e)
                                            (exn-message e)))])
       (se:call-with-evidence-budget producer-budget
-        (lambda () (ev:elaborate/evidence (source-checked-forms checked))))))
+        (lambda () (ev:elaborate/evidence (source-checked-forms checked))))))))
   (define precise (precise-declarations raw))
   (define verified (verify-signature precise #:budget verification-budget))
   ;; Independent output checking plus exact finite-input correspondence.
   ;; Neither amounts to a general theorem of source elaboration fidelity.
-  (compare-snapshot checked raw precise comparison-budget)
+  (call-with-source-locals (source-checked-local? checked)
+    (lambda () (compare-snapshot checked raw precise comparison-budget)))
   verified)
 (define (check-source/verified forms #:budget [budget 1000000]
+                               #:surface-locals? [local? #f]
                                #:producer-budget [producer-budget budget]
                                #:verification-budget [verification-budget budget]
                                #:comparison-budget [comparison-budget producer-budget])
-  (define checked (check-source forms #:budget budget))
+  (define checked (check-source forms #:budget budget #:surface-locals? local?))
   (values checked (verify-source checked
                                 #:producer-budget producer-budget
                                 #:verification-budget verification-budget

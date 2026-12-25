@@ -1,6 +1,6 @@
 # Pre-Pie 入门：用 Base 写数学程序
 
-面向熟悉 Racket / Typed Racket 的程序员。学习重点是**普通定义、类型依赖、证明和派生语法**，而不是实现细节。本教程使用已合入 master 的阶段一正式 collection，保留 [#61 的隔离 Base 原型](https://github.com/NoahStoryM/pre-pie/pull/61) 的数学语义与 [研究汇流基线](https://github.com/NoahStoryM/pre-pie/tree/0b2051ecc0fd0459f1b114385de3bb2db1c1031e/docs/tutorial-zh-base-candidate) 的已验收内容，并新增普通数学库。它承接 [#45 的冻结中文教程（旧版，完整历史）](https://github.com/NoahStoryM/pre-pie/tree/0ee1e3ae10d9acd60398ae2879a82ba3aee09486/docs/tutorial-zh)。**本文档对应正式开发基线 [10cc67e1](https://github.com/NoahStoryM/pre-pie/tree/10cc67e1bc75d31f25e64051898083758000091e)：[Base #70](https://github.com/NoahStoryM/pre-pie/pull/70) 后的 [显式积接口 #73](https://github.com/NoahStoryM/pre-pie/pull/73)、[match #76](https://github.com/NoahStoryM/pre-pie/pull/76) 和 [原生模块 #77](https://github.com/NoahStoryM/pre-pie/pull/77) 已合入，尚未发版。** [#70 历史基线 3916adc1](https://github.com/NoahStoryM/pre-pie/tree/3916adc1c7f027d84437109aa04dd3696c3d814a) 保留。
+面向熟悉 Racket / Typed Racket 的程序员。学习重点是**普通定义、类型依赖、证明和派生语法**，而不是实现细节。本教程使用已合入 master 的阶段一正式 collection，保留 [#61 的隔离 Base 原型](https://github.com/NoahStoryM/pre-pie/pull/61) 的数学语义与 [研究汇流基线](https://github.com/NoahStoryM/pre-pie/tree/0b2051ecc0fd0459f1b114385de3bb2db1c1031e/docs/tutorial-zh-base-candidate) 的已验收内容，并新增普通数学库。它承接 [#45 的冻结中文教程（旧版，完整历史）](https://github.com/NoahStoryM/pre-pie/tree/0ee1e3ae10d9acd60398ae2879a82ba3aee09486/docs/tutorial-zh)。**本文档描述当前 checkout，局部绑定迁移基于冻结 master [50afdf21](https://github.com/NoahStoryM/pre-pie/tree/50afdf2102c4c07f3cc747b56932c8f5b83a59e1)；[Base #70](https://github.com/NoahStoryM/pre-pie/pull/70) 后的 [显式积接口 #73](https://github.com/NoahStoryM/pre-pie/pull/73)、[match #76](https://github.com/NoahStoryM/pre-pie/pull/76) 和 [原生模块 #77](https://github.com/NoahStoryM/pre-pie/pull/77) 及 [Type0 #79](https://github.com/NoahStoryM/pre-pie/pull/79) 已合入，局部绑定来自 [#80](https://github.com/NoahStoryM/pre-pie/issues/80) 的独立迁移，不表示草稿已合入或发版。** [#70 历史基线 3916adc1](https://github.com/NoahStoryM/pre-pie/tree/3916adc1c7f027d84437109aa04dd3696c3d814a) 保留。
 
 ## 0. 运行和阅读方式
 
@@ -35,7 +35,7 @@ python3 docs/tutorial-zh/run.py --recheck
 
 第二条通过同一正式 collection 的真实 Base 和 Checked Core 独立重检；默认运行也必须通过原始源检查。独立重检是明确的第二关，不是替代源检查。可用 `PREPIE_VERIFY_SOURCE=1 racket ...` 对单个程序启用。旧 `.pp` 入口仍可用 `racket main.rkt examples/four.pp` 观察类型与正规形，但它没有本教程的 Base 表层语法，两者不应混用。
 
-若已熟悉 Racket，建议顺序阅读 `01-functions` 与 `07-typed-lambda`，再读
+若已熟悉 Racket，建议顺序阅读 `01-functions`、`07-typed-lambda` 与 `08-local-bindings`，再读
 `02-products`、`03-records`、`04-equality`、`05-provider`/`05-facade`/`05-client`、
 `06-math-library`，最后看 `ctp/endomorphisms` 与 `ctp/client`。
 文件名中的 `07` 不表示必须等到数学库之后才学习带类型 λ。
@@ -84,6 +84,29 @@ python3 docs/tutorial-zh/run.py --recheck
 ```
 
 **边界。** `Word : Type0`，但 `Type0` 本身是大类型，不是 Type0 的元素。大类型可以作为明确的签名，如 `(-> Type0 Type0)`；不能把它塞进接受小类型 Type0 的参数。支持 Π/Pi、Σ/Sigma、λ/lambda、→/-> 等拼写。零元柯里化是空折叠：`(Π () R)`、`(Σ () R)` 等价展开为 R；`(lambda () e)` 与普通的 `(f)` 展开为 e 和 f，不凭空创建 Unit 参数、thunk 或证明。
+
+### 1.1 给表达式起名字：透明局部定义
+
+完整文件：[08-local-bindings.rkt](examples/08-local-bindings.rkt)。
+
+```racket
+(define (f [w : Word]) : Word
+  (let* ([T Word] [x : T w]) x))
+
+(define (g [w : Word]) : Word
+  (define T Word)
+  (define q : T w)
+  (define (id [x : T]) : T x)
+  (id q))
+```
+
+- `let` 的绑定组并行，每个 RHS（及自身类型标注）均见外层旧环境，同组具名重名拒绝。 `let*` 的后续组见先前定义，允许连续同名遮蔽。
+- 内部 `define` 类似顺序透明定义，而不是 Racket 的递归定义块；同块具名普通定义不能重复，允许遮蔽外层，RHS 仍可见原先外层的同名绑定。可混排局部函数头、相邻 `(: name T)` 签名及旧 `match-define`，最后必须有一个数学表达式。
+- RHS 能综合类型时可省标注（包括未使用/匿名）；裸 λ、pack 本身不能综合，须明确 RHS 期待类型。每个 RHS 都检查，不能靠未使用或 `_` 隐藏错误。 `_` 每次匿名且不可引用，不允许独立 `(: _ T)`。
+- 透明局部定义与抽象 λ 的区别可观察：`(let ([T : Type0 Word]) : T w)` 合法，因为 T 定义相等于 Word；`((λ ([T : Type0]) : T w) Word)` 不合法，因为普通 λ 必须先对抽象 T 检查正文。立即应用仍是普通函数检查，没有自动特化。
+- 大 Σ 的居民可以用局部定义命名；目前让 let 自身在**类型形成位置**返回大类型（而不是小类型值或大类型居民）仍有限制。不能把它当 Type0 的居民，也不增加宇宙。
+
+见反例 21–25。局部 `match-define` 本身仍是旧抽象解构，字段不自动变成具体投影；例如从一个装有 Word 的 Marked 中解出的抽象 A 与 x 仍按字段依赖检查。
 
 ## 2. Pair、Null 和定长异构 List
 
@@ -166,16 +189,21 @@ python3 docs/tutorial-zh/run.py --recheck
 - 字段共享一个依赖环境。模式将已有证据取出，不需要 programmer 手写层层 split。空记录就是 Null，单字段记录仍有 Null 尾端。两个记录若同顺序的字段类型在对应绑定下定义相等，则其结构类型可转换；标签不赋予名义身份。
 - Marked 含有 A : Type0，是大类型，不可写为 `(: Marked Type0)`。这里类型名是局部结构 schema；名义 `struct` 仍待研究。
 
-**何时需要更多标注？** 直接注解且可见签名足够时，省略返回类型标注就像上面的 certificate。当前自动推断范围有限；例如 `(: read-carrier (Π ([p : Marked]) Type0))` 与 `(define (read-carrier q) ...)` 的参数名字不同，写 `(match q : Type0 [(marked A x proof) A])` 即可。宏展开后的变量匹配按该变量的词法绑定身份抽象返回类型；一般表达式（包括显式 ann）采用常值族。需要依赖一般表达式，可通过普通的带类型 λ 先命名：
+**何时需要更多标注？** 直接注解且可见签名足够时，省略返回类型标注就像上面的 certificate。当前自动推断范围有限；例如 `(: read-carrier (Π ([p : Marked]) Type0))` 与 `(define (read-carrier q) ...)` 的参数名字不同，写 `(match q : Type0 [(marked A x proof) A])` 即可。宏展开后的变量匹配按该变量的词法绑定身份抽象返回类型；一般表达式（包括显式 ann）采用常值族。需要依赖一般表达式，可以先给它一个透明局部名字：
 
 ```racket
 (define (from-expression [w : Word]) : (= Word w w)
-  ((λ ([q : Marked]) : (= (marked-A q) (marked-x q) (marked-x q))
-     (match q [(marked A x proof) proof]))
-   (mark-word w (refl Word w))))
+  (let ([q : Marked (mark-word w (refl Word w))])
+    : (= (marked-A q) (marked-x q) (marked-x q))
+    (match q [(marked A x proof) proof])))
+
+(define (from-local [w : Word]) : (= Word w w)
+  (define q : Marked (mark-word w (refl Word w)))
+  (match q : (= (marked-A q) (marked-x q) (marked-x q))
+    [(marked A x proof) proof]))
 ```
 
-这里 `mark-word` 是文件中已定义的部分应用。List 模式若看不见 `List ...` 形状，可给 scrutinee 写真正的数学 `ann`；但这会采用常值族，不自动依赖其内部变量。需要依赖时，优先使用已有变量与可见签名，或用上面的 fresh typed λ 命名。旧 `#:motive` 公开写法已取消。多个局部 match-define 的后续层可能还需普通 `: Result` 和可见 List 类型。跨 λ 组的可见类型使用已展开且保持绑定身份的类型；若无法辨认 List 形状，请显式标注。空模式沿用检查具体值的历史规则。当前不承诺通用 motive 推断；底层 split 保留显式 motive。
+这里 `mark-word` 是文件中已定义的部分应用。旧 fresh typed λ 命名仍可用（文件中也保留此例）。List 模式若看不见 `List ...` 形状，可给 scrutinee 写真正的数学 `ann`；但这会采用常值族，不自动依赖其内部变量。需要依赖时，优先使用已有变量与可见签名，或用上面的透明局部定义（也可用 fresh typed λ）命名。旧 `#:motive` 公开写法已取消。多个局部 match-define 的后续层可能还需普通 `: Result` 和可见 List 类型。跨 λ 组的可见类型使用已展开且保持绑定身份的类型；若无法辨认 List 形状，请显式标注。空模式沿用检查具体值的历史规则。当前不承诺通用 motive 推断；底层 split 保留显式 motive。
 
 ## 4. 相等证明：refl 不会替你猜定理
 
@@ -289,4 +317,4 @@ Racket 的 `require/provide` 管理原生绑定；数学源码默认自动识别
 | 旧 `(imports ...)` | 原生 `require` 后直接引用数学绑定，不再重复登记 |
 | 旧 `match ... #:motive ...` | 普通 `: R` 或可见期待类型；需要选择性依赖时用 fresh typed λ 或显式 split |
 
-旧 #45 所用 collection、语法及验收记录依旧可独立取用；本教程没有覆盖或删除它。阶段一、#70、#73、#76、#77 均已合入 master，尚未发布版本；一般类型/依赖 motive 推断、透明局部 let 与直接应用特化、Refine/Coarsen、完整宇宙层级、线性资源、Storage 与运行后端都**未因此加入**。更深入可读 [历史原型说明](https://github.com/NoahStoryM/pre-pie/blob/0b2051ecc0fd0459f1b114385de3bb2db1c1031e/research/experiments/base-surface-next/README.md) 和 [冻结核心规范](../../spec/core.md)。
+旧 #45 所用 collection、语法及验收记录依旧可独立取用；本教程没有覆盖或删除它。阶段一、#70、#73、#76、#77 均已合入 master，尚未发布版本；一般类型/依赖 motive 推断、大类型 formation 的完全正交 let 与直接应用特化、Refine/Coarsen、完整宇宙层级、线性资源、Storage 与运行后端都**未因此加入**。更深入可读 [历史原型说明](https://github.com/NoahStoryM/pre-pie/blob/0b2051ecc0fd0459f1b114385de3bb2db1c1031e/research/experiments/base-surface-next/README.md) 和 [冻结核心规范](../../spec/core.md)。

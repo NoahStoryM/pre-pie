@@ -1,8 +1,9 @@
 #lang racket/base
-(require racket/match "core.rkt" "evidence.rkt" "scoped-evidence.rkt")
+(require racket/match "source-locals.rkt" "core.rkt" "evidence.rkt" "scoped-evidence.rkt")
 (provide (struct-out exn:fail:pre-pie) elaborate/evidence check-closed check-open
          lookup-declaration reveal-of (struct-out binding))
-;; Isolated copy of frozen private/check.rkt. Parser and judgment choices are unchanged.
+;; Originates from private/check.rkt. Ordinary parser and judgment choices
+;; remain unchanged; the source-local adapter is enabled explicitly.
 ;; Differences: retain introduction evidence, transport evidence through substitution,
 ;; capture checked declaration body before opacity hides it.
 
@@ -30,7 +31,7 @@
 (define reserved '(U Word Pair Pi Π Sigma Σ pack cons split car cdr Id refl J lambda λ -> → ann : define define-opaque))
 (define (name-of s)
   (define d (syntax-e s))
-  (if (and (symbol? d) (not (memq d reserved)))
+  (if (and (symbol? d) (not (memq d reserved)) (not (source-local-head? s)))
       d (reject s "expected a non-reserved name")))
 (define (distinct ss)
   (define seen (make-hasheq))
@@ -77,9 +78,18 @@
        (define entry (lookup-declaration sig name))
        (unless entry (reject s "unbound name ~a" name))
        (values (Global (binding-id entry) name) (binding-type entry))]
+      [(local-def? (cdar ctx))
+       (if (eq? name (caar ctx))
+           (local-reference (cdar ctx) i shift)
+           (find (cdr ctx) i))]
       [(eq? name (caar ctx))
        (values (Var i) (shift (cdar ctx) (add1 i)))]
       [else (find (cdr ctx) (add1 i))])))
+;; This is the only local-specific evidence construction in this engine.
+(define (wrap-local entries term type)
+  (local-wrap entries term type
+    (lambda (value result rhs domain)
+      (App (Ann (Lam (shift value 1)) (Pi domain (shift result 1))) rhs))))
 
 (define (large-max a b) (if (or (eq? a 'large) (eq? b 'large)) 'large 'small))
 (define (form s sig ctx)
@@ -129,6 +139,10 @@
     [(symbol? d) (name-of s) (infer-name s sig ctx)]
     [else
      (match (stx-list s)
+       [(list (? source-local-head?) group body)
+        (define entries (local-entries group sig ctx infer stx-list name-of reject))
+        (define-values (value type) (infer body sig (append entries ctx)))
+        (values (wrap-local entries value type) type)]
        [(list (? (lambda (k) (memq (syntax-e k) '(pack cons)))) _ _)
         (reject s "pack needs a Sigma type to check against")]
        [(list (? (lambda (k) (eq? (syntax-e k) 'J))) q motive k)
@@ -202,6 +216,9 @@
 
 (define (check s expected sig ctx)
   (match (and (pair? (syntax-e s)) (stx-list s))
+    [(list (? source-local-head?) group body)
+     (define entries (local-entries group sig ctx infer stx-list name-of reject))
+     (wrap-local entries (check body expected sig (append entries ctx)) expected)]
     [(list (? (lambda (k) (memq (syntax-e k) '(lambda λ)))) names body)
      (define arguments (stx-list names))
      (when (null? arguments) (reject s "lambda needs at least one binder"))

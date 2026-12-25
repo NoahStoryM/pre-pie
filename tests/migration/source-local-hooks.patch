@@ -1,0 +1,64 @@
+diff --git a/private/check.rkt b/private/check.rkt
+index 25a2256..77d30d4 100644
+--- a/private/check.rkt
++++ b/private/check.rkt
+@@ -2 +2 @@
+-(require racket/match "core.rkt" "normalize.rkt")
++(require racket/match "source-locals.rkt" "core.rkt" "normalize.rkt")
+@@ -30 +30 @@
+-  (if (and (symbol? d) (not (memq d reserved)))
++  (if (and (symbol? d) (not (memq d reserved)) (not (source-local-head? s)))
+@@ -76,0 +77,4 @@
++      [(local-def? (cdar ctx))
++       (if (eq? name (caar ctx))
++           (local-reference (cdar ctx) i shift)
++           (find (cdr ctx) i))]
+@@ -79,0 +84,5 @@
++;; This is the only local-specific evidence construction in this engine.
++(define (wrap-local entries term type)
++  (local-wrap entries term type
++    (lambda (value result rhs domain)
++      (App (Lam (shift value 1)) rhs))))
+@@ -128,0 +138,4 @@
++       [(list (? source-local-head?) group body)
++        (define entries (local-entries group sig ctx infer stx-list name-of reject))
++        (define-values (value type) (infer body sig (append entries ctx)))
++        (values (wrap-local entries value type) type)]
+@@ -200,0 +214,3 @@
++    [(list (? source-local-head?) group body)
++     (define entries (local-entries group sig ctx infer stx-list name-of reject))
++     (wrap-local entries (check body expected sig (append entries ctx)) expected)]
+diff --git a/private/evidence-source.rkt b/private/evidence-source.rkt
+index 7d6c549..df8fd22 100644
+--- a/private/evidence-source.rkt
++++ b/private/evidence-source.rkt
+@@ -2 +2 @@
+-(require racket/match "core.rkt" "evidence.rkt" "scoped-evidence.rkt")
++(require racket/match "source-locals.rkt" "core.rkt" "evidence.rkt" "scoped-evidence.rkt")
+@@ -5 +5,2 @@
+-;; Isolated copy of frozen private/check.rkt. Parser and judgment choices are unchanged.
++;; Originates from private/check.rkt. Ordinary parser and judgment choices
++;; remain unchanged; the source-local adapter is enabled explicitly.
+@@ -33 +34 @@
+-  (if (and (symbol? d) (not (memq d reserved)))
++  (if (and (symbol? d) (not (memq d reserved)) (not (source-local-head? s)))
+@@ -79,0 +81,4 @@
++      [(local-def? (cdar ctx))
++       (if (eq? name (caar ctx))
++           (local-reference (cdar ctx) i shift)
++           (find (cdr ctx) i))]
+@@ -82,0 +88,5 @@
++;; This is the only local-specific evidence construction in this engine.
++(define (wrap-local entries term type)
++  (local-wrap entries term type
++    (lambda (value result rhs domain)
++      (App (Ann (Lam (shift value 1)) (Pi domain (shift result 1))) rhs))))
+@@ -131,0 +142,4 @@
++       [(list (? source-local-head?) group body)
++        (define entries (local-entries group sig ctx infer stx-list name-of reject))
++        (define-values (value type) (infer body sig (append entries ctx)))
++        (values (wrap-local entries value type) type)]
+@@ -204,0 +219,3 @@
++    [(list (? source-local-head?) group body)
++     (define entries (local-entries group sig ctx infer stx-list name-of reject))
++     (wrap-local entries (check body expected sig (append entries ctx)) expected)]
