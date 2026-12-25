@@ -1,9 +1,14 @@
 # Pre-Pie 用户侧语言参考
 
-本文记录 [第一阶段正式迁移 #64](https://github.com/NoahStoryM/pre-pie/pull/64)
-与 [Base 正式迁移 #70](https://github.com/NoahStoryM/pre-pie/pull/70)
-之后的受检用户语言。#70 合并基线为 [3916adc1](https://github.com/NoahStoryM/pre-pie/tree/3916adc1c7f027d84437109aa04dd3696c3d814a)，已纳入已裁决的带类型 λ、匿名绑定及依赖构造；不是发布说明，也不将 research
-目录中的其他候选方案视为已公开功能。请先读
+本文记录当前正式开发基线
+[10cc67e1](https://github.com/NoahStoryM/pre-pie/tree/10cc67e1bc75d31f25e64051898083758000091e)
+的受检用户语言：从 [第一阶段 #64](https://github.com/NoahStoryM/pre-pie/pull/64)
+和 [Base #70](https://github.com/NoahStoryM/pre-pie/pull/70)，到
+[显式积接口 #73](https://github.com/NoahStoryM/pre-pie/pull/73)、
+[match #76](https://github.com/NoahStoryM/pre-pie/pull/76) 与
+[原生模块 #77](https://github.com/NoahStoryM/pre-pie/pull/77)。
+#70 的历史基线 [3916adc1](https://github.com/NoahStoryM/pre-pie/tree/3916adc1c7f027d84437109aa04dd3696c3d814a)
+仍保留。本文不是发布说明，也不将 research 目录中的其他候选视为已公开功能。请先读
 [渐进中文教程](tutorial-zh/README.md)，再用本文查阅语法、类型与边界。
 
 ## 1. 运行与语言层次
@@ -251,7 +256,7 @@ J 的 y、q 只绑定在 C 中，k 在原上下文中检查；对实际反身证
 | 顶层 `(match-define (list x y) (ann p (List A B)))` | 非空 List 模式需要显式 scrutinee 形状 |
 
 List 模式要求精确长度和正确 Null 尾端。宏展开后的变量 scrutinee 按绑定身份抽象返回类型（同一数学定义的导入别名共享其身份）；一般表达式及真正的数学 ann 语法使用常值族。如果 ann 名称被数学变量遮蔽，不会把普通函数调用当作显式标注，可用前缀访问原语法。需要依赖一般表达式或有选择地依赖时，用 fresh typed λ 命名或直接写 split；空模式沿用检查具体值的历史规则。可见 List 类型以已经展开的类型保留原词法身份；无法识别时显式标注。多个局部 match-define
-的后续层可能要显式写结果和可见 List 类型。当前不会一般性猜测依赖
+的后续层可能要显式写结果和可见 List 类型。不再公开 `#:motive` 参数；当前不会一般性猜测依赖
 motive，没有字面量、多分支、可失败或任意嵌套模式，没有通用 let、
 begin、局部定义块或递归。细节见[教程](tutorial-zh/README.md)。
 
@@ -297,8 +302,10 @@ begin、局部定义块或递归。细节见[教程](tutorial-zh/README.md)。
   不支持任意顶层宏、导入后才出现的宿主指令别名或完整有序宿主展开。实际原生指令
   不允许由数学声明遮蔽；同拼写但不同词法身份的数学项可用。
 - 重命名、重导出传递同一数学定义的封闭 phase-1 标记，指向隐藏的 phase-0 descriptor，而不按打印名合并不同身份。标记不是证明证书；实际定义仍在模块初始化时检查。
-- 透明定义可展开；不透明定义先检查正文再隐藏正文，
-  客户端只能使用其类型与导出的数学接口。相同内部表示不使
+- 当前 G1 消费者保留实际引用的数学定义所需的完整提供者检查单元；未引用的提供者
+  不加入消费者数学闭包，但 Racket 的 require 仍可实例化它并检查其中的定义。
+- 透明定义可展开；不透明定义先完整检查正文，本模块及客户端均不通过 δ 展开正文，
+  只能使用其类型、身份与公开数学接口。相同内部表示不使
   不同不透明身份定义相等。
 - 当前不是通用模块签名/实例化、第一类模块、普遍生成式抽象体系、
   跨机器持久认证。宏及宿主属性不能替代可信检查；数学源码只接受真实数学绑定及核检后的 descriptor，不承诺任意宿主程序的安全边界或沙箱。
