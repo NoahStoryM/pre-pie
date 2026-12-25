@@ -1,0 +1,208 @@
+--- a/private/surface.rkt
++++ b/private/surface.rkt
+@@ -3,30 +3,58 @@
+          (only-in "../elaborator.rkt" check-source verify-source)
+          (for-syntax racket/base racket/list racket/match syntax/apply-transformer))
+ (provide (rename-out [pie-module-begin #%module-begin])
+-         require provide rename-in rename-out prefix-in only-in all-from-out submod file
+-         define-syntax-rule refl
++         require provide rename-in rename-out prefix-in only-in except-in all-from-out submod file for-syntax
++         define-syntax define-syntax-rule refl
+          (rename-out [null-type Null] [null-value null]
+                      [pie-List List] [pie-List* List*] [pie-list list] [pie-list* list*]
+                      [pie-cons cons] [pie-Pairof Pairof]))
+ 
+ ;; A binding is a checked graph node and its private canonical stock name.
+-;; Only native binding origins registered by imports can enter the resolver.
++;; A referenced native phase-0 value is checked at the private term boundary.
+ (struct unit (deps forms))
+ (struct term (unit key))
+ (define (initialize imports replacements keys forms)
+-  (unless (andmap term? imports) (error 'pre-pie "not a checked term import"))
++  (for ([v imports] [k replacements])
++    (unless (term? v)
++      (error 'pre-pie "native mathematical binding is not a checked term: ~a" k)))
+   (define names (make-hasheq (map cons replacements (map term-key imports))))
+   (define (replace s)
+     (cond [(identifier? s) (datum->syntax s (hash-ref names (syntax-e s) (syntax-e s)) s s)]
+           [(syntax->list s) => (lambda (ps) (datum->syntax s (map replace ps) s s))]
+           [else s]))
+-  (define next (unit (remove-duplicates (map term-unit imports) eq?) (map replace forms)))
++  ;; Every provider checks all its local declarations on instantiation.
++  ;; Consumers import the actual selected descriptor plus transitive
++  ;; references, not its entire provider unit's declarations.
++  (define next (unit imports (map replace forms)))
+   (define seen (make-hasheq))
+   (define (collect u)
+     (cond [(hash-ref seen u #f) '()]
+           [else (hash-set! seen u #t)
+-                (append (append-map collect (unit-deps u)) (unit-forms u))]))
+-  (define all (collect next))
++                (append (append-map (lambda (t) (collect (term-unit t))) (unit-deps u))
++                        (unit-forms u))]))
++  (define prior (append-map (lambda (t) (collect (term-unit t))) imports))
++  (define (declaration-pairs fs)
++    (if (null? fs) '()
++        (cons (list (car fs) (cadr fs)) (declaration-pairs (cddr fs)))))
++  (define pairs (declaration-pairs prior))
++  (define (decl-key pair)
++    (syntax-e (cadr (syntax->list (car pair)))))
++  (define index (make-hasheq (map (lambda (pair) (cons (decl-key pair) pair)) pairs)))
++  (define retained (make-hasheq))
++  (define (retain k)
++    (unless (hash-ref retained k #f)
++      (define pair (hash-ref index k #f))
++      (when pair
++        (hash-set! retained k #t)
++        (define (walk s)
++          (cond [(identifier? s) (retain (syntax-e s))]
++                [(syntax->list s) => (lambda (xs) (for-each walk xs))]))
++        (for ([decl pair])
++          (walk (caddr (syntax->list decl)))))))
++  (for ([t imports]) (retain (term-key t)))
++  (define all
++    (append (append-map values (filter (lambda (pair) (hash-ref retained (decl-key pair) #f)) pairs))
++            (unit-forms next)))
+   (define source (check-source all #:budget 100000000))
+   (when (equal? (getenv "PREPIE_VERIFY_SOURCE") "1")
+     (verify-source source #:producer-budget 100000000 #:verification-budget 100000000 #:comparison-budget 100000000)
+@@ -126,6 +154,11 @@
+     (for/or ([p env]) (and (bound-identifier=? x (car p)) (cdr p))))
+   (define (global-ref x env)
+     (for/or ([p env]) (and (free-identifier=? x (car p)) (cdr p))))
++  ;; Resolve only demanded names; do not enumerate require's exports.
++  (define discover-native (make-parameter (lambda (x) #f)))
++  (define native-declaration-conflict? (make-parameter (lambda (x) #f)))
++  (define (term-ref x env)
++    (or (global-ref x env) ((discover-native) x)))
+   (define (bind ids env at)
+     (unless (and (andmap identifier? ids)
+                  (not (check-duplicates ids bound-identifier=?))
+@@ -171,7 +204,7 @@
+     (for/or ([p records]) (and (free-identifier=? id (schema-ctor (cdr p))) (cdr p))))
+   (define (namespace-ref x globals records)
+     (or (memq (syntax-e x) '(Null null refl cons List List* list list* Pairof _))
+-        (global-ref x globals) (global-ref x records)))
++        (global-ref x globals) (global-ref x records) ((native-declaration-conflict?) x)))
+   (define (replace-identities stx mapping)
+     (cond [(identifier? stx)
+            (or (and (not (syntax-property stx fixed-null-origin))
+@@ -364,7 +397,7 @@
+         (case (syntax-e marker)
+           [(:) (values (go result)
+                          (and (identifier? value)
+-                              (or (local-ref value locals) (global-ref value globals))))]
++                              (or (local-ref value locals) (term-ref value globals))))]
+           [(#:motive)
+            (match (syntax->list result)
+              [(list (? identifier? whole) type)
+@@ -469,7 +502,7 @@
+         (define e (if prefix? (outer-expand raw (sub1 fuel)) raw))
+         (define origin (and prefix? (identifier? e)
+                             (not (syntax-property e fixed-null-origin))
+-                            (or (local-ref e locals) (global-ref e globals))))
++                            (or (local-ref e locals) (term-ref e globals))))
+         (set! types (append types (list (if (and fixed? (not prefix?))
+                             (go t) ; protected synthetic Null, never map it
+                             (replace-identities (go t) mapping)))))
+@@ -494,6 +527,7 @@
+            (let ([v (or (local-ref s locals) (global-ref s globals))])
+              (and v (like s (syntax-e v))))
+            (let ([r (global-ref s records)]) (and r (schema-shape r)))
++           (let ([v ((discover-native) s)]) (and v (like s (syntax-e v))))
+            (raise-syntax-error 'pre-pie "unbound mathematical name" s))]
+       [else
+        (match (syntax->list s)
+@@ -633,9 +667,10 @@
+ 
+ (define-syntax (checked-body stx)
+   (syntax-case stx ()
+-    [(_ (import ...) form ...)
++    [(_ (module-term ...) form ...)
+      (let ()
+-       (define given (syntax->list #'(import ...)))
++       (define declared (syntax->list #'(module-term ...)))
++       (define given '())
+        (define imports
+          (foldr (lambda (id imports)
+                  (if (ormap (lambda (x) (free-identifier=? x id)) imports)
+@@ -643,10 +678,26 @@
+                 given (list #'refl #'null-type #'null-value #'pie-cons)))
+        (define-values (import-keys _) (bind imports '() stx))
+        (define globals (map cons imports import-keys))
++       (define demanded '())
++       (define (declared-here? id)
++         (ormap (lambda (x) (free-identifier=? x id)) declared))
++       (define (native-value? id)
++         (and (identifier? id)
++              (not (declared-here? id))
++              (list? (identifier-binding id))
++              (not (syntax-local-value id (lambda () #f)))))
++       (define (demand id)
++         (or (global-ref id demanded)
++             (and (native-value? id)
++                  (let ([key (fresh id)])
++                    (set! demanded (append demanded (list (cons id key))))
++                    key))))
+        (define records '())
+        (define out '())
+        (define keys '())
+-       (let loop ([fs (syntax->list #'(form ...))])
++       (parameterize ([discover-native demand]
++                      [native-declaration-conflict? native-value?])
++         (let loop ([fs (syntax->list #'(form ...))])
+          (unless (null? fs)
+            (define f (car fs))
+            (syntax-case f ()
+@@ -776,7 +827,7 @@
+                 (set! globals (cons (cons name key) globals))
+                 (set! keys (cons key keys))
+                 (loop (cddr fs)))]
+-             [_ (raise-syntax-error 'pre-pie "expected record or annotated definition" f)])))
++             [_ (raise-syntax-error 'pre-pie "expected record or annotated definition" f)]))))
+        ;; Avoid adding an unused new library dependency to old exact
+        ;; declaration closures. An explicit import always remains present.
+        (define (mentioned? key)
+@@ -786,11 +837,10 @@
+                  [else #f]))
+          (ormap walk out))
+        (define chosen
+-         (for/list ([id imports] [key import-keys]
+-                    #:when (or (not (free-identifier=? id #'pie-cons))
+-                               (ormap (lambda (x) (free-identifier=? x id)) given)
+-                               (mentioned? key)))
+-           (cons id key)))
++         (append
++          (for/list ([id imports] [key import-keys] #:when (mentioned? key))
++            (cons id key))
++          demanded))
+        (with-syntax ([(checked-import ...) (map car chosen)]
+                      [(key ...) (reverse keys)]
+                      [(import-key ...) (map cdr chosen)]
+@@ -817,8 +867,8 @@
+          (match (syntax->list f)
+            [(cons op items)
+             (case (syntax-e op)
+-              [(imports) (set! imports (append imports items))]
+-              [(require provide define-syntax-rule) (set! host (cons f host))]
++              [(imports) (raise-syntax-error 'pre-pie "imports removed; use native require" f)]
++              [(require provide define-syntax define-syntax-rule) (set! host (cons f host))]
+               [else (set! terms (cons f terms))])]
+            [_ (raise-syntax-error 'pre-pie "invalid module form" f)]))
+        ;; Create actual module bindings before expanding checked-body.  The
+@@ -846,5 +896,5 @@
+                      [(form ...) (reverse terms)] [(term-id ...) exported]
+                      [(index ...) (range (length exported))])
+          #'(#%module-begin host ...
+-             (define checked-bundle (checked-body (import ...) form ...))
++             (define checked-bundle (checked-body (term-id ...) form ...))
+              (define-values (term-id) (list-ref checked-bundle index)) ...)))]))
+--- a/math/products.rkt
++++ b/math/products.rkt
+@@ -1,6 +1,5 @@
+ #lang pre-pie
+ (require "unit.rkt")
+-(imports unit-contract)
+ (provide pair-swap pair-swap-involutive
+          pair-assoc-left pair-assoc-right pair-assoc-left-right
+          pair-assoc-right-left

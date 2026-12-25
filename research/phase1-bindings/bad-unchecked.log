@@ -1,0 +1,10 @@
+<checkout>/research/phase1-bindings/unchecked-provider.rkt:3:23: U is a large type, not an inhabitant of U
+  context...:
+   <checkout>/private/check.rkt:7:0: reject
+   .../match/compiler.rkt:559:40: f391
+   <checkout>/private/check.rkt:232:0: check-closed
+   <checkout>/private/check.rkt:236:0: add-declaration
+   <checkout>/private/check.rkt:265:0: elaborate
+   <checkout>/elaborator.rkt:26:0: check-source
+   <checkout>/private/surface.rkt:16:0: initialize
+   body of "<checkout>/research/phase1-bindings/unchecked-provider.rkt"

@@ -1,0 +1,282 @@
+[
+  {
+    "name": "direct",
+    "verify": 0,
+    "want": true,
+    "code": 0,
+    "good": true
+  },
+  {
+    "name": "direct",
+    "verify": 1,
+    "want": true,
+    "code": 0,
+    "good": true
+  },
+  {
+    "name": "reexport",
+    "verify": 0,
+    "want": true,
+    "code": 0,
+    "good": true
+  },
+  {
+    "name": "reexport",
+    "verify": 1,
+    "want": true,
+    "code": 0,
+    "good": true
+  },
+  {
+    "name": "macro-private",
+    "verify": 0,
+    "want": true,
+    "code": 0,
+    "good": true
+  },
+  {
+    "name": "macro-private",
+    "verify": 1,
+    "want": true,
+    "code": 0,
+    "good": true
+  },
+  {
+    "name": "macro-shadow",
+    "verify": 0,
+    "want": true,
+    "code": 0,
+    "good": true
+  },
+  {
+    "name": "macro-shadow",
+    "verify": 1,
+    "want": true,
+    "code": 0,
+    "good": true
+  },
+  {
+    "name": "shadow",
+    "verify": 0,
+    "want": true,
+    "code": 0,
+    "good": true
+  },
+  {
+    "name": "shadow",
+    "verify": 1,
+    "want": true,
+    "code": 0,
+    "good": true
+  },
+  {
+    "name": "unused",
+    "verify": 0,
+    "want": true,
+    "code": 0,
+    "good": true
+  },
+  {
+    "name": "unused",
+    "verify": 1,
+    "want": true,
+    "code": 0,
+    "good": true
+  },
+  {
+    "name": "opaque-bad",
+    "verify": 0,
+    "want": false,
+    "code": 1,
+    "good": true
+  },
+  {
+    "name": "opaque-bad",
+    "verify": 1,
+    "want": false,
+    "code": 1,
+    "good": true
+  },
+  {
+    "name": "host-ignored",
+    "verify": 0,
+    "want": true,
+    "code": 0,
+    "good": true
+  },
+  {
+    "name": "host-ignored",
+    "verify": 1,
+    "want": true,
+    "code": 0,
+    "good": true
+  },
+  {
+    "name": "host-bad",
+    "verify": 0,
+    "want": false,
+    "code": 1,
+    "good": true
+  },
+  {
+    "name": "host-bad",
+    "verify": 1,
+    "want": false,
+    "code": 1,
+    "good": true
+  },
+  {
+    "name": "for-syntax",
+    "verify": 0,
+    "want": true,
+    "code": 0,
+    "good": true
+  },
+  {
+    "name": "for-syntax",
+    "verify": 1,
+    "want": true,
+    "code": 0,
+    "good": true
+  },
+  {
+    "name": "except-bad",
+    "verify": 0,
+    "want": false,
+    "code": 1,
+    "good": true
+  },
+  {
+    "name": "except-bad",
+    "verify": 1,
+    "want": false,
+    "code": 1,
+    "good": true
+  },
+  {
+    "name": "only-good",
+    "verify": 0,
+    "want": true,
+    "code": 0,
+    "good": true
+  },
+  {
+    "name": "only-good",
+    "verify": 1,
+    "want": true,
+    "code": 0,
+    "good": true
+  },
+  {
+    "name": "rename-good",
+    "verify": 0,
+    "want": true,
+    "code": 0,
+    "good": true
+  },
+  {
+    "name": "rename-good",
+    "verify": 1,
+    "want": true,
+    "code": 0,
+    "good": true
+  },
+  {
+    "name": "duplicate-good",
+    "verify": 0,
+    "want": true,
+    "code": 0,
+    "good": true
+  },
+  {
+    "name": "duplicate-good",
+    "verify": 1,
+    "want": true,
+    "code": 0,
+    "good": true
+  },
+  {
+    "name": "opaque-distinct-bad",
+    "verify": 0,
+    "want": false,
+    "code": 1,
+    "good": true
+  },
+  {
+    "name": "opaque-distinct-bad",
+    "verify": 1,
+    "want": false,
+    "code": 1,
+    "good": true
+  },
+  {
+    "name": "clash-bad",
+    "verify": 0,
+    "want": false,
+    "code": 1,
+    "good": true
+  },
+  {
+    "name": "clash-bad",
+    "verify": 1,
+    "want": false,
+    "code": 1,
+    "good": true
+  },
+  {
+    "name": "racket-reexport-client",
+    "verify": 0,
+    "want": true,
+    "code": 0,
+    "good": true
+  },
+  {
+    "name": "racket-reexport-client",
+    "verify": 1,
+    "want": true,
+    "code": 0,
+    "good": true
+  },
+  {
+    "name": "check-binding",
+    "verify": 0,
+    "want": true,
+    "code": 0,
+    "good": true
+  },
+  {
+    "name": "check-binding",
+    "verify": 1,
+    "want": true,
+    "code": 0,
+    "good": true
+  },
+  {
+    "name": "phase-bad",
+    "verify": 0,
+    "want": false,
+    "code": 1,
+    "good": true
+  },
+  {
+    "name": "phase-bad",
+    "verify": 1,
+    "want": false,
+    "code": 1,
+    "good": true
+  },
+  {
+    "name": "hidden-bad",
+    "verify": 0,
+    "want": false,
+    "code": 1,
+    "good": true
+  },
+  {
+    "name": "hidden-bad",
+    "verify": 1,
+    "want": false,
+    "code": 1,
+    "good": true
+  }
+]

@@ -1,0 +1,10 @@
+#lang racket/base
+(require (for-syntax racket/base))
+(provide host-lam host-pi host-word caller-lam)
+(define-syntax-rule (host-lam x) (lambda (x) x))
+(define-syntax-rule (host-pi) (Pi ([x : Word]) Word))
+(define-syntax-rule (host-word) Word)
+(define-syntax (caller-lam stx)
+  (syntax-case stx ()
+    [(_ x) (with-syntax ([math-lambda (datum->syntax stx 'lambda)])
+             #'(math-lambda (x) x))]))

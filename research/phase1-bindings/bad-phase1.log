@@ -1,0 +1,10 @@
+bad-phase1.rkt:3:31: pre-pie: unbound mathematical name
+  in: z
+  location...:
+   bad-phase1.rkt:3:31
+  context...:
+   .../private/map.rkt:40:19: loop
+   <racket-runtime>/collects/racket/match/compiler.rkt:559:40: f599
+   <racket-runtime>/collects/racket/match/compiler.rkt:559:40: f702
+   <checkout>/private/surface.rkt:684:11: try-next
+   <checkout>/private/surface.rkt:656:0

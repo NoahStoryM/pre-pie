@@ -1,0 +1,7 @@
+bad-raw.rkt:3:14: pre-pie: unbound mathematical name
+  in: ordinary
+  location...:
+   bad-raw.rkt:3:14
+  context...:
+   <checkout>/private/surface.rkt:684:11: try-next
+   <checkout>/private/surface.rkt:656:0

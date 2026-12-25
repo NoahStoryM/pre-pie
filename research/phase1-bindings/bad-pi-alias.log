@@ -1,0 +1,8 @@
+bad-pi-alias.rkt:3:15: pre-pie: reserved mathematical operator has a native binding
+  in: Pi
+  location...:
+   bad-pi-alias.rkt:3:15
+  context...:
+   <checkout>/private/surface.rkt:362:2: compile-term
+   <checkout>/private/surface.rkt:686:11: try-next
+   <checkout>/private/surface.rkt:658:0

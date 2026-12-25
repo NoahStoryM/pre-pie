@@ -1,0 +1,217 @@
+--- a/private/surface.rkt
++++ b/private/surface.rkt
+@@ -3,8 +3,8 @@
+          (only-in "../elaborator.rkt" check-source verify-source)
+          (for-syntax racket/base racket/list racket/match syntax/apply-transformer))
+ (provide (rename-out [pie-module-begin #%module-begin])
+-         require provide rename-in rename-out prefix-in only-in all-from-out submod file
+-         define-syntax-rule refl
++         require provide rename-in rename-out prefix-in only-in except-in all-from-out submod file for-syntax
++         define-syntax define-syntax-rule refl
+          (rename-out [null-type Null] [null-value null]
+                      [pie-List List] [pie-List* List*] [pie-list list] [pie-list* list*]
+                      [pie-cons cons] [pie-Pairof Pairof]))
+@@ -62,8 +62,22 @@
+ 
+ ;; Only this checked implementation uses the kernel's private introduction.
+ ;; The public binding is an ordinary, transparent checked term descriptor.
++(begin-for-syntax
++  (struct math-binding (rt-id)
++    #:property prop:procedure
++    (lambda (self stx)
++      (raise-syntax-error 'pre-pie "mathematical binding is not a host expression" stx)))
++  (define (binding-value id)
++    (and (identifier? id) (syntax-local-value id (lambda () #f))))
++  (define (math-slot id)
++    (define obj (binding-value id))
++    (and (math-binding? obj) (math-binding-rt-id obj))))
++(define-syntax refl (math-binding #'rt-refl))
++(define-syntax null-type (math-binding #'rt-null-type))
++(define-syntax null-value (math-binding #'rt-null-value))
++(define-syntax pie-cons (math-binding #'rt-cons))
+ (define refl-key (gensym 'refl))
+-(define refl
++(define rt-refl
+   (car (initialize '() '() (list refl-key)
+                    (list (datum->syntax #f `(: ,refl-key (Pi ([A : U] [x : A]) (Id A x x))))
+                          (datum->syntax #f `(define ,refl-key (lambda (A x) refl)))))))
+@@ -81,12 +95,12 @@
+                 (Id (-> Word Word) (lambda (w) w) f))))
+           (datum->syntax #f `(: ,null-value-key ,null-key))
+           (datum->syntax #f `(define ,null-value-key (pack (lambda (w) w) refl))))))
+-(define null-type (car null-terms))
+-(define null-value (cadr null-terms))
++(define rt-null-type (car null-terms))
++(define rt-null-value (cadr null-terms))
+ ;; Native hygienic macros: no new kernel syntax for variable arity.
+ ;; Checked ordinary small-family constructor; its body uses existing pack.
+ (define cons-key (gensym 'cons))
+-(define pie-cons
++(define rt-cons
+   (car (initialize '() '() (list cons-key)
+                    (list (datum->syntax #f
+                            `(: ,cons-key (Pi ([A : U] [a : A] [F : (-> A U)] [b : (F a)])
+@@ -126,6 +140,8 @@
+     (for/or ([p env]) (and (bound-identifier=? x (car p)) (cdr p))))
+   (define (global-ref x env)
+     (for/or ([p env]) (and (free-identifier=? x (car p)) (cdr p))))
++  (define discover (make-parameter (lambda (x) #f)))
++  (define (term-ref x env) (or (global-ref x env) ((discover) x)))
+   (define (bind ids env at)
+     (unless (and (andmap identifier? ids)
+                  (not (check-duplicates ids bound-identifier=?))
+@@ -364,7 +380,7 @@
+         (case (syntax-e marker)
+           [(:) (values (go result)
+                          (and (identifier? value)
+-                              (or (local-ref value locals) (global-ref value globals))))]
++                              (or (local-ref value locals) (term-ref value globals))))]
+           [(#:motive)
+            (match (syntax->list result)
+              [(list (? identifier? whole) type)
+@@ -442,12 +458,14 @@
+            (raise-syntax-error 'pre-pie "anonymous binding `_` cannot be referenced" op))
+          (when (eq? (syntax-e op) '#%refl)
+            (raise-syntax-error 'pre-pie "private proof introduction" op))
++         (when (and (memq (syntax-e op) (append atoms specials)) (identifier-binding op))
++           (raise-syntax-error 'pre-pie "reserved mathematical operator has a native binding" op))
+          (define tr
+            (and (not (local-ref op locals)) (not (global-ref op globals))
+                 (not (memq (syntax-e op) (append atoms specials '(Record make-record make-record/named get split-record with-record match))))
+                 (not (list-mode op))
+                 (syntax-local-value op (lambda () #f))))
+-         (if (procedure? tr)
++         (if (and (procedure? tr) (not (math-binding? tr)))
+              (outer-expand (syntax-local-apply-transformer tr op 'expression #f t) (sub1 left)) t)]
+         [_ t]))
+     (define (compile-list args mode)
+@@ -469,7 +487,7 @@
+         (define e (if prefix? (outer-expand raw (sub1 fuel)) raw))
+         (define origin (and prefix? (identifier? e)
+                             (not (syntax-property e fixed-null-origin))
+-                            (or (local-ref e locals) (global-ref e globals))))
++                            (or (local-ref e locals) (term-ref e globals))))
+         (set! types (append types (list (if (and fixed? (not prefix?))
+                             (go t) ; protected synthetic Null, never map it
+                             (replace-identities (go t) mapping)))))
+@@ -490,10 +508,13 @@
+          (raise-syntax-error 'pre-pie "anonymous binding `_` cannot be referenced" s))
+        (when (eq? (syntax-e s) '#%refl)
+          (raise-syntax-error 'pre-pie "private proof introduction" s))
++       (when (and (memq (syntax-e s) atoms) (identifier-binding s))
++         (raise-syntax-error 'pre-pie "reserved mathematical atom has a native binding" s))
+        (or (and (memq (syntax-e s) atoms) s)
+            (let ([v (or (local-ref s locals) (global-ref s globals))])
+              (and v (like s (syntax-e v))))
+            (let ([r (global-ref s records)]) (and r (schema-shape r)))
++           (let ([v ((discover) s)]) (and v (like s (syntax-e v))))
+            (raise-syntax-error 'pre-pie "unbound mathematical name" s))]
+       [else
+        (match (syntax->list s)
+@@ -503,6 +524,9 @@
+             (raise-syntax-error 'pre-pie "anonymous binding `_` cannot be referenced" op))
+           (when (eq? head '#%refl)
+             (raise-syntax-error 'pre-pie "private proof introduction" s))
++          (when (and (identifier? op) (memq head (append atoms specials))
++                     (identifier-binding op))
++            (raise-syntax-error 'pre-pie "reserved mathematical operator has a native binding" op))
+           ;; Invoke native syntax transformers with Racket's introduction scope.
+           (define transformer
+             (and (identifier? op)
+@@ -513,7 +537,7 @@
+             [(and (identifier? op) (not (local-ref op locals)) (not (global-ref op globals))
+                   (list-mode op))
+              (compile-list rest (list-mode op))]
+-            [(procedure? transformer)
++            [(and (procedure? transformer) (not (math-binding? transformer)))
+              (go (syntax-local-apply-transformer transformer op 'expression #f s))]
+             [else
+              (match (cons head rest)
+@@ -633,19 +657,29 @@
+ 
+ (define-syntax (checked-body stx)
+   (syntax-case stx ()
+-    [(_ (import ...) form ...)
++    [(_ (module-term ...) form ...)
+      (let ()
+-       (define given (syntax->list #'(import ...)))
+-       (define imports
+-         (foldr (lambda (id imports)
+-                 (if (ormap (lambda (x) (free-identifier=? x id)) imports)
+-                     imports (cons id imports)))
+-                given (list #'refl #'null-type #'null-value #'pie-cons)))
+-       (define-values (import-keys _) (bind imports '() stx))
+-       (define globals (map cons imports import-keys))
++       (define declared (syntax->list #'(module-term ...)))
++       (define globals '())
++       ;; rt-id identity, not public alias identity, determines one demand.
++       (define demanded '())
++       (define (demand id)
++         (when (ormap (lambda (x) (free-identifier=? x id)) declared)
++           (raise-syntax-error 'pre-pie "forward or recursive mathematical declaration" id))
++         (define rt (math-slot id))
++         (and rt
++              (or (for/or ([p demanded])
++                    (and (free-identifier=? rt (car p)) (cdr p)))
++                  (let ([key (fresh id)])
++                    (set! demanded (append demanded (list (cons rt key))))
++                    key))))
++       ;; Some existing lowering routines explicitly look up private builtins.
++       (for ([id (list #'refl #'null-type #'null-value #'pie-cons)])
++         (set! globals (cons (cons id (demand id)) globals)))
+        (define records '())
+        (define out '())
+        (define keys '())
++       (parameterize ([discover demand])
+        (let loop ([fs (syntax->list #'(form ...))])
+          (unless (null? fs)
+            (define f (car fs))
+@@ -776,21 +810,8 @@
+                 (set! globals (cons (cons name key) globals))
+                 (set! keys (cons key keys))
+                 (loop (cddr fs)))]
+-             [_ (raise-syntax-error 'pre-pie "expected record or annotated definition" f)])))
+-       ;; Avoid adding an unused new library dependency to old exact
+-       ;; declaration closures. An explicit import always remains present.
+-       (define (mentioned? key)
+-         (define (walk t)
+-           (cond [(identifier? t) (eq? (syntax-e t) (syntax-e key))]
+-                 [(syntax->list t) => (lambda (xs) (ormap walk xs))]
+-                 [else #f]))
+-         (ormap walk out))
+-       (define chosen
+-         (for/list ([id imports] [key import-keys]
+-                    #:when (or (not (free-identifier=? id #'pie-cons))
+-                               (ormap (lambda (x) (free-identifier=? x id)) given)
+-                               (mentioned? key)))
+-           (cons id key)))
++             [_ (raise-syntax-error 'pre-pie "expected record or annotated definition" f)]))))
++       (define chosen demanded)
+        (with-syntax ([(checked-import ...) (map car chosen)]
+                      [(key ...) (reverse keys)]
+                      [(import-key ...) (map cdr chosen)]
+@@ -817,8 +838,8 @@
+          (match (syntax->list f)
+            [(cons op items)
+             (case (syntax-e op)
+-              [(imports) (set! imports (append imports items))]
+-              [(require provide define-syntax-rule) (set! host (cons f host))]
++              [(imports) (raise-syntax-error 'pre-pie "use native require" f)]
++              [(require provide define-syntax define-syntax-rule) (set! host (cons f host))]
+               [else (set! terms (cons f terms))])]
+            [_ (raise-syntax-error 'pre-pie "invalid module form" f)]))
+        ;; Create actual module bindings before expanding checked-body.  The
+@@ -842,9 +863,10 @@
+        (define duplicate (check-duplicates exported free-identifier=?))
+        (when duplicate
+          (raise-syntax-error 'pre-pie "duplicate mathematical binding" stx duplicate))
+-       (with-syntax ([(host ...) (reverse host)] [(import ...) imports]
++       (with-syntax ([(host ...) (reverse host)] [(slot ...) (generate-temporaries exported)]
+                      [(form ...) (reverse terms)] [(term-id ...) exported]
+                      [(index ...) (range (length exported))])
+          #'(#%module-begin host ...
+-             (define checked-bundle (checked-body (import ...) form ...))
+-             (define-values (term-id) (list-ref checked-bundle index)) ...)))]))
++             (define-syntax term-id (math-binding (quote-syntax slot))) ...
++             (define checked-bundle (checked-body (term-id ...) form ...))
++             (define-values (slot) (list-ref checked-bundle index)) ...)))]))
