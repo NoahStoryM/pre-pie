@@ -1,0 +1,130 @@
+{
+  "FROZEN.md": {
+    "sha256": "d02351de06d5e2aecd04df2ccf8a1c386570d1cbb0cbd5c20f7d8cc8b0858c83",
+    "text": "# Independent candidate review, pre-candidate fixtures\nPinned source file blob 54540e460c4543ca9857d63e3f328be3da923783 from master a8d3d7b4294dfbc290b9b61ee85aa588fcf9f7a5; local reference identical.\n1. Native bind identity, not a printed symbol, full require path or definitional equality: original and direct native rename/provide/rename-out facade aliases resolve to same global key, distinct equally defined opaque types cannot unify; distinct transparent functions retain different host binding identities though mathematically convertible.\n2. A macro retains introduction scope. Locally same-spelled mathematical parameter cannot capture a macro's private provider helper; only-in can leave helper inaccessible by name, while macro use remains valid by hygiene. If implementation explicitly limits private cross-module macro references, document and reject deterministically, do not silently capture.\n3. Type and value checking still replays closed checked source; ordinary host value and raw datum cannot be mistaken for math. A host variable copying a checked descriptor is not a direct Racket re-export and should be distinguished (candidate may define policy if it preserves checked provenance and does not bypass checking). Native host re-export directly preserving binding identity is expected.\n4. No whole-bundle closure growth for unused import. unused and shadow final closure contains no provider definitions; direct, reexport, and macro-private include opaque Secret + their transitive dependencies, not irrelevant marker's nested three Pairs. Count last block only; provider naturally may independently check all of its own definitions when required. No claim on host module instantiation cost.\n5. Duplicate same binding import should succeed and never duplicate declaration key; conflicting distinct original bindings at same name should be rejected by native require; ordinary Racket value unused is permitted. except-in omission must not recover same name by scanning all exports. for-syntax racket/base must support ordinary syntax transformer phase; no math binding leaking from nonzero phase.\n6. Existing base reserved syntax, opaque semantics and Kernel/Verifier unchanged; checked trace with verification and ordinary pass in both env modes. A failed process from resource exhaustion, contract violation, malformed fixture or unbound require syntax does not count as intended negative.\n7. Racket macro execution itself is trusted host execution; this is a mathematical language capability boundary, not a security sandbox. General arbitrary phase import, record schema re-export, macro-produced top-level forms, Racket client expression compatibility may require documented candidate limitations.\n"
+  },
+  "run.py": {
+    "sha256": "8ed063e5e942d31998dde51e299bdd3ec3f19e08aff36d8b47b133a5d5c471da",
+    "text": "import os,sys,pathlib,subprocess,concurrent.futures,json,re\npath=pathlib.Path(__file__).resolve().parent\nroot=pathlib.Path(sys.argv[1]).resolve()\nracket=pathlib.Path(sys.argv[2]).resolve()\nout=pathlib.Path(sys.argv[3]).resolve(); out.mkdir(exist_ok=True,parents=True)\nmount=out/'mount'; mount.mkdir(exist_ok=True)\nlink=mount/'pre-pie'\nif not link.exists(): link.symlink_to(root,target_is_directory=True)\nassert link.resolve()==root\nexpect={\n\"direct\":True,\"reexport\":True,\"macro-private\":True,\"macro-shadow\":True,\"shadow\":True,\n\"unused\":True,\"opaque-bad\":False,\"host-ignored\":True,\"host-bad\":False,\n\"for-syntax\":True,\"except-bad\":False,\"only-good\":True,\"rename-good\":True,\n\"duplicate-good\":True,\"opaque-distinct-bad\":False,\"clash-bad\":False,\n\"racket-reexport-client\":True,\"check-binding\":True,\"phase-bad\":False,\"hidden-bad\":False}\nenv=dict(os.environ,PLTCOLLECTS=str(mount)+':',PREPIE_PRINT_EXPANSION='1')\ndef run(item):\n    (name,want),verify=item\n    p=subprocess.run([str(racket),str(path/'cases'/f'{name}.rkt')],env=dict(env,PREPIE_VERIFY_SOURCE=str(verify)),stdout=subprocess.PIPE,stderr=subprocess.STDOUT,text=True,timeout=180)\n    (out/f'{name}-{verify}.log').write_text(p.stdout)\n    good=(p.returncode==0)==want and not ('budget exhausted' in p.stdout or 'contract violation' in p.stdout)\n    if want and name in ('unused','shadow','host-ignored','macro-private','direct','reexport','macro-shadow'):\n        block=p.stdout.rsplit('PREPIE_CHECKED_SOURCE_BEGIN',1)[-1]\n        # More precise check from a dedicated marker test below.\n        if not block or 'PREPIE_CHECKED_SOURCE_END' not in block: good=False\n        if '(Pair Word (Pair Word (Pair Word Word)))' in block: good=False\n        should_opaque=name in ('macro-private','direct','reexport','macro-shadow')\n        if ('(define-opaque ' in block) != should_opaque: good=False\n    if not want and name in ('opaque-bad','opaque-distinct-bad') and 'unbound mathematical name' in p.stdout: good=False\n    if not want and name=='clash-bad' and 'already required' not in p.stdout: good=False\n    return dict(name=name,verify=verify,want=want,code=p.returncode,good=good)\nwith concurrent.futures.ThreadPoolExecutor(max_workers=4) as pool:\n    records=list(pool.map(run,[(item,v) for item in expect.items() for v in (0,1)]))\n(out/'result.json').write_text(json.dumps(records,indent=2))\nfor r in records: print(r)\n"
+  },
+  "frozen.sha256": {
+    "sha256": "c26a68510a924aa7f59862313a7ed370b65034ad4d1bb3e5435b9ae52bdb4f07",
+    "text": "d02351de06d5e2aecd04df2ccf8a1c386570d1cbb0cbd5c20f7d8cc8b0858c83  module-blind-tests/FROZEN.md\n49f8687657c5aa29e86e20377256d322a886d0167f7f1367dfeca1994e51e822  module-blind-tests/cases/check-binding.rkt\n3e9bcd20387600ba3c4ac66096b7d3313f5c4197d4b63c9b4ec5f3f096e275aa  module-blind-tests/cases/clash-bad.rkt\n2c00948a2ed6695e4b92a0b6abb23d5e0b1d47332913f4435c937c3126b7f748  module-blind-tests/cases/direct-old.rkt\nb76940363625fbf6fb4063c0bcabf9d894a32aec9eef93fd4bca61fd1ed731cb  module-blind-tests/cases/direct.rkt\n09308d3451fbc6ad6d9db740033f4b7a8ea86b81f80cbf7342abc8254e7bb6f8  module-blind-tests/cases/duplicate-good.rkt\nf39e5dd4fae5994451f283c12c81ba28cae39638e62dc4b09ba35d658bab13ee  module-blind-tests/cases/except-bad.rkt\n49757d7abc231edd2ba0f1f6094c9855a711bfc37c5c774d9b6018321386663d  module-blind-tests/cases/facade.rkt\n9526b758c9403d392d54e8c89f7fcad45ceea50985b0c21d697e8636463646c2  module-blind-tests/cases/for-syntax.rkt\n5a4a09d7c5833ddc49c30bf2451e1e67a07911c63b2b51e8fefa842df1e59a24  module-blind-tests/cases/hidden-bad.rkt\nf26f1a607f09982f4de7dc4a7a2b043fe69f2d5588b3ab9e6d3a38528994ac4f  module-blind-tests/cases/host-alias-client.rkt\n8fd0288c12448d27282a6b8bd13fcf79cfd61b540f883ccd0131c13d3cfe9b86  module-blind-tests/cases/host-alias.rkt\n2da7c1a3d9ae687b7babc174249da331e442080252ca6a1dadc9d7e777242ecf  module-blind-tests/cases/host-bad.rkt\n6c3f6cd49d2658327f5ca8e21e69ec6fa1c7e6c8fc92fc234452310cbf3db3c5  module-blind-tests/cases/host-ignored.rkt\n7858647e4fa4e7324a562c615a79beff016a55ab1be1ef51eb197026b6e550c5  module-blind-tests/cases/host.rkt\n785424e55d3c013256a184890039deeba810bcb2c40b423ada8e933e71d45bd3  module-blind-tests/cases/macro-private.rkt\nfda112ea95bef42e46ac82f81e5b7164bdb0eb3071d18a3bf1d7ab56929e3dbb  module-blind-tests/cases/macro-shadow.rkt\n72c80a5cb82cb4276db8e9880f102fdecec34bd6efbda3571b523c24194462c1  module-blind-tests/cases/only-good.rkt\n2eefcb31cba1b8a6d668288fe8eebcf1a3e163fb4e2c426119f58f79290ca9f9  module-blind-tests/cases/opaque-bad.rkt\n50b9696fd3cd14d7632198bae66b68d64841884540ae302b2a927371a6b3f679  module-blind-tests/cases/opaque-distinct-bad.rkt\n55940ae09f26778208e64bbc9fb3d99a6c785f9de18af483e36525e11cd7a187  module-blind-tests/cases/phase-bad.rkt\ncb052215fcd2b4f53cd7d60bd58fd37162901aad1a1581677767a1434c8614f0  module-blind-tests/cases/phase-macro.rkt\n133854562cb274a0ead57b2fe3ff746ea51a96fb9582ef427c4b46fac10395de  module-blind-tests/cases/provider.rkt\nb8160b5f5c1134de4b6c175bfc45c89c88543273b2a9055f58d7dc190214da14  module-blind-tests/cases/provider2.rkt\nff281603fda8b388d5913b233738beb4d408eb244daaaa226c60ae853de9e22d  module-blind-tests/cases/racket-reexport-client.rkt\ndff37bf8efbe645a39f3c34fc56f0bae6dd4003d7ec712937e634b764ef40764  module-blind-tests/cases/racket-reexport.rkt\ncddea66096ab3bed4529b69de0c3cdcf6d5a36b8387687acda8ba93e5392e6c6  module-blind-tests/cases/reexport.rkt\n341c8c02fa19fab9602665bbc089926d5bd4daedab0a39a4a9f76da0d0469ad9  module-blind-tests/cases/rename-good.rkt\ncde7d6a92fa180325ea50a98c0751fd0e7210ffc161dd08e2840f912280e272d  module-blind-tests/cases/shadow.rkt\naa7286c3f058117f60c9edefe54d45ae159fb9ac1ed92d5208875515820c1f54  module-blind-tests/cases/unused.rkt\n8ed063e5e942d31998dde51e299bdd3ec3f19e08aff36d8b47b133a5d5c471da  module-blind-tests/run.py\n"
+  },
+  "cases/check-binding.rkt": {
+    "sha256": "49f8687657c5aa29e86e20377256d322a886d0167f7f1367dfeca1994e51e822",
+    "text": "#lang racket/base\n(require \"provider.rkt\" \"facade.rkt\" \"racket-reexport.rkt\" (for-syntax racket/base))\n(define-syntax (assert-identities stx)\n  (unless (and (free-identifier=? #'Secret #'Hidden)\n               (free-identifier=? #'Secret #'Again)\n               (free-identifier=? #'pass #'carry)\n               (free-identifier=? #'pass #'again-pass)\n               (not (free-identifier=? #'identical1 #'identical2)))\n    (raise-syntax-error 'test \"native identity mismatch\" stx))\n  #'(void))\n(assert-identities)\n"
+  },
+  "cases/clash-bad.rkt": {
+    "sha256": "3e9bcd20387600ba3c4ac66096b7d3313f5c4197d4b63c9b4ec5f3f096e275aa",
+    "text": "#lang pre-pie\n(require \"provider.rkt\" \"provider2.rkt\")\n(define (go [x : Word]) : Word x)\n"
+  },
+  "cases/direct-old.rkt": {
+    "sha256": "2c00948a2ed6695e4b92a0b6abb23d5e0b1d47332913f4435c937c3126b7f748",
+    "text": "#lang pre-pie\n(require \"provider.rkt\")\n(imports Secret pass)\n(define (go [x : Secret]) : Secret (pass x))\n"
+  },
+  "cases/direct.rkt": {
+    "sha256": "b76940363625fbf6fb4063c0bcabf9d894a32aec9eef93fd4bca61fd1ed731cb",
+    "text": "#lang pre-pie\n(require \"provider.rkt\")\n(define (go [x : Secret]) : Secret (pass x))\n"
+  },
+  "cases/duplicate-good.rkt": {
+    "sha256": "09308d3451fbc6ad6d9db740033f4b7a8ea86b81f80cbf7342abc8254e7bb6f8",
+    "text": "#lang pre-pie\n(require \"provider.rkt\" \"provider.rkt\")\n(define (go [x : Secret]) : Secret (pass x))\n"
+  },
+  "cases/except-bad.rkt": {
+    "sha256": "f39e5dd4fae5994451f283c12c81ba28cae39638e62dc4b09ba35d658bab13ee",
+    "text": "#lang pre-pie\n(require (except-in \"provider.rkt\" pass))\n(define (go [x : Secret]) : Secret (pass x))\n"
+  },
+  "cases/facade.rkt": {
+    "sha256": "49757d7abc231edd2ba0f1f6094c9855a711bfc37c5c774d9b6018321386663d",
+    "text": "#lang pre-pie\n(require (rename-in \"provider.rkt\" [Secret Hidden] [pass carry]))\n(provide Hidden carry private-via-macro)\n"
+  },
+  "cases/for-syntax.rkt": {
+    "sha256": "9526b758c9403d392d54e8c89f7fcad45ceea50985b0c21d697e8636463646c2",
+    "text": "#lang pre-pie\n(require (for-syntax racket/base))\n(define-syntax-rule (id x) x)\n(define (go [x : Word]) : Word (id x))\n"
+  },
+  "cases/hidden-bad.rkt": {
+    "sha256": "5a4a09d7c5833ddc49c30bf2451e1e67a07911c63b2b51e8fefa842df1e59a24",
+    "text": "#lang pre-pie\n(require \"provider.rkt\")\n(define (go [x : Secret]) : Secret (internal x))\n"
+  },
+  "cases/host-alias-client.rkt": {
+    "sha256": "f26f1a607f09982f4de7dc4a7a2b043fe69f2d5588b3ab9e6d3a38528994ac4f",
+    "text": "#lang pre-pie\n(require \"host-alias.rkt\")\n(define (go [x : fake-secret]) : fake-secret x)\n"
+  },
+  "cases/host-alias.rkt": {
+    "sha256": "8fd0288c12448d27282a6b8bd13fcf79cfd61b540f883ccd0131c13d3cfe9b86",
+    "text": "#lang racket/base\n(require \"provider.rkt\")\n(provide fake-secret)\n(define fake-secret Secret)\n"
+  },
+  "cases/host-bad.rkt": {
+    "sha256": "2da7c1a3d9ae687b7babc174249da331e442080252ca6a1dadc9d7e777242ecf",
+    "text": "#lang pre-pie\n(require \"host.rkt\")\n(define bad : U Term)\n"
+  },
+  "cases/host-ignored.rkt": {
+    "sha256": "6c3f6cd49d2658327f5ca8e21e69ec6fa1c7e6c8fc92fc234452310cbf3db3c5",
+    "text": "#lang pre-pie\n(require \"host.rkt\")\n(define (go [x : Word]) : Word x)\n"
+  },
+  "cases/host.rkt": {
+    "sha256": "7858647e4fa4e7324a562c615a79beff016a55ab1be1ef51eb197026b6e550c5",
+    "text": "#lang racket/base\n(provide fake Term)\n(define fake 7)\n(define Term 'Word)\n"
+  },
+  "cases/macro-private.rkt": {
+    "sha256": "785424e55d3c013256a184890039deeba810bcb2c40b423ada8e933e71d45bd3",
+    "text": "#lang pre-pie\n(require (only-in \"facade.rkt\" Hidden private-via-macro))\n(define (go [x : Hidden]) : Hidden (private-via-macro x))\n"
+  },
+  "cases/macro-shadow.rkt": {
+    "sha256": "fda112ea95bef42e46ac82f81e5b7164bdb0eb3071d18a3bf1d7ab56929e3dbb",
+    "text": "#lang pre-pie\n(require \"provider.rkt\")\n(define (go [internal : (-> Word Word)] [x : Secret]) : Secret (private-via-macro x))\n"
+  },
+  "cases/only-good.rkt": {
+    "sha256": "72c80a5cb82cb4276db8e9880f102fdecec34bd6efbda3571b523c24194462c1",
+    "text": "#lang pre-pie\n(require (only-in \"provider.rkt\" Secret pass))\n(define (go [x : Secret]) : Secret (pass x))\n"
+  },
+  "cases/opaque-bad.rkt": {
+    "sha256": "2eefcb31cba1b8a6d668288fe8eebcf1a3e163fb4e2c426119f58f79290ca9f9",
+    "text": "#lang pre-pie\n(require \"provider.rkt\")\n(define (go [x : Secret]) : Word x)\n"
+  },
+  "cases/opaque-distinct-bad.rkt": {
+    "sha256": "50b9696fd3cd14d7632198bae66b68d64841884540ae302b2a927371a6b3f679",
+    "text": "#lang pre-pie\n(require \"provider.rkt\" (prefix-in q: \"provider2.rkt\"))\n(define (go [x : Secret]) : q:Secret x)\n"
+  },
+  "cases/phase-bad.rkt": {
+    "sha256": "55940ae09f26778208e64bbc9fb3d99a6c785f9de18af483e36525e11cd7a187",
+    "text": "#lang pre-pie\n(require (for-syntax \"provider.rkt\"))\n(define (go [x : Secret]) : Secret x)\n"
+  },
+  "cases/phase-macro.rkt": {
+    "sha256": "cb052215fcd2b4f53cd7d60bd58fd37162901aad1a1581677767a1434c8614f0",
+    "text": "#lang pre-pie\n(require (for-syntax racket/base))\n(define-syntax (host-id stx)\n  (syntax-case stx () [(_ x) (if (procedure? car) #'x #'bad)]))\n(define (go [x : Word]) : Word (host-id x))\n"
+  },
+  "cases/provider.rkt": {
+    "sha256": "133854562cb274a0ead57b2fe3ff746ea51a96fb9582ef427c4b46fac10395de",
+    "text": "#lang pre-pie\n(provide Secret pass private-via-macro irrelevant identical1 identical2)\n(define-opaque Secret : U Word)\n(define (internal [x : Secret]) : Secret x)\n(define (pass [x : Secret]) : Secret (internal x))\n(define (irrelevant [x : (Pair Word (Pair Word (Pair Word Word)))]) : (Pair Word (Pair Word (Pair Word Word))) x)\n(define (identical1 [x : Word]) : Word x)\n(define (identical2 [x : Word]) : Word x)\n(define-syntax-rule (private-via-macro x) (internal x))\n"
+  },
+  "cases/provider2.rkt": {
+    "sha256": "b8160b5f5c1134de4b6c175bfc45c89c88543273b2a9055f58d7dc190214da14",
+    "text": "#lang pre-pie\n(provide Secret pass)\n(define-opaque Secret : U Word)\n(define (pass [x : Secret]) : Secret x)\n"
+  },
+  "cases/racket-reexport-client.rkt": {
+    "sha256": "ff281603fda8b388d5913b233738beb4d408eb244daaaa226c60ae853de9e22d",
+    "text": "#lang pre-pie\n(require \"racket-reexport.rkt\" \"provider.rkt\")\n(define (go [x : Again]) : Secret (again-pass x))\n"
+  },
+  "cases/racket-reexport.rkt": {
+    "sha256": "dff37bf8efbe645a39f3c34fc56f0bae6dd4003d7ec712937e634b764ef40764",
+    "text": "#lang racket/base\n(require (rename-in \"provider.rkt\" [Secret Again] [pass again-pass]))\n(provide Again again-pass)\n"
+  },
+  "cases/reexport.rkt": {
+    "sha256": "cddea66096ab3bed4529b69de0c3cdcf6d5a36b8387687acda8ba93e5392e6c6",
+    "text": "#lang pre-pie\n(require \"facade.rkt\" (prefix-in p: \"provider.rkt\"))\n(define (go [x : Hidden]) : p:Secret (p:pass (carry x)))\n"
+  },
+  "cases/rename-good.rkt": {
+    "sha256": "341c8c02fa19fab9602665bbc089926d5bd4daedab0a39a4a9f76da0d0469ad9",
+    "text": "#lang pre-pie\n(require (rename-in \"provider.rkt\" [Secret S] [pass p]))\n(define (go [x : S]) : S (p x))\n"
+  },
+  "cases/shadow.rkt": {
+    "sha256": "cde7d6a92fa180325ea50a98c0751fd0e7210ffc161dd08e2840f912280e272d",
+    "text": "#lang pre-pie\n(require \"provider.rkt\")\n(define (go [pass : (-> Word Word)] [x : Word]) : Word (pass x))\n"
+  },
+  "cases/unused.rkt": {
+    "sha256": "aa7286c3f058117f60c9edefe54d45ae159fb9ac1ed92d5208875515820c1f54",
+    "text": "#lang pre-pie\n(require \"provider.rkt\")\n(define (go [x : Word]) : Word x)\n"
+  }
+}
