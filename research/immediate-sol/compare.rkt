@@ -1,0 +1,22 @@
+#lang racket/base
+(require racket/port racket/match
+  "../../elaborator.rkt" "../../private/core.rkt"
+  (prefix-in lc: "../../private/local-check.rkt")
+  (only-in "../../private/check.rkt" binding-type binding-body)
+  (only-in "../../private/normalize.rkt" call-with-budget normalize))
+(define p (vector-ref (current-command-line-arguments) 0))
+(define fs (call-with-input-file p (λ (i) (port->list (λ (x) (read-syntax p x)) i))))
+(define-values (checked verified) (check-source/verified fs #:budget 10000000))
+(define-values (sig names) (call-with-budget 10000000 (λ () (lc:elaborate fs))))
+(define (entry n) (lc:lookup-declaration sig n))
+(define first (entry 'pp_serial_3))
+(for ([n '(pp_serial_7 pp_serial_11 pp_serial_15)])
+ (define b (entry n))
+ (unless (and (equal? (binding-type first) (binding-type b))
+              (equal? (binding-body first) (binding-body b)))
+   (error 'scoped "local/app specialization differs ~a" n)))
+(unless (equal? (binding-body first) (Lam (App (Lam (Var 1)) (Word))))
+  (error 'scoped "unexpected dummy witness ~s" (binding-body first)))
+(unless (equal? (normalize (binding-body first) (lc:reveal-of sig)) (Lam (Var 0)))
+  (error 'scoped "wrong beta normalization"))
+(displayln "EXACT four scoped Core outputs let/typed-direct/ann-direct/bare-direct; dummy witness retained, normalized identity")
