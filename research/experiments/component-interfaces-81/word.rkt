@@ -1,0 +1,13 @@
+#lang pre-pie
+(require "api.rkt")
+(provide word-api word-sealed word-again word-select-proof word-type-only)
+(define word-api : (CellAPIType)
+  (cell-api Word (λ ([w : Word]) : Word w) (λ ([w : Word]) : Word w)
+            (λ ([w : Word]) : (= Word w w) (refl Word w))))
+(define-opaque word-sealed : (CellAPIType) word-api)
+(define-opaque word-again : (CellAPIType) word-api)
+(define-opaque word-rule : (Π ([w : Word]) (= Word w w))
+  (λ ([w : Word]) : (= Word w w) (refl Word w)))
+(define word-select-proof : (CellAPIType)
+  (cell-api Word (λ ([w : Word]) : Word w) (λ ([w : Word]) : Word w) word-rule))
+(define-opaque word-type-only : Type0 Word)
