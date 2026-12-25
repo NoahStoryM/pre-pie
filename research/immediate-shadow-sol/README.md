@@ -50,3 +50,25 @@ rm -rf "$d"
 
 ### 完整统一复跑（已完成）
 同一独立临时目录顺次应用 #84、R1、R2、R3，退出码 0。R1 22 项双模式验收、2 项同块 define 历史反例（接受，待独立迁移修复）；R2 8 项；R3 14 项，共 46/46 预期行为，R1/R3 各两组精确 scoped Core 对照均通过。正例的独立核检模式检查每个导出 checked source 的独立证据；原历史 #84 反例保留。生产未改变。
+
+## 5. R4：独立交叉复审发现的三个 R3 回归
+上一版本已冻结，不改动 R1/R2/R3 patch。独立审查发现三项原版不可接受的分组/metadata 行为：
+
+```racket
+(define (f [p : (List Word)]) : Word
+  ((λ ([q : (List Word)]) : Word (match q [(list x) x])) p))
+(define (f2 [w : Word] [A : Type0] [p : (List A)] [A : Type0]) : Word
+  (match p [(list x) w]))
+(define (f3 [w : Word]) : Word
+  ((λ () (λ ([T : Type0]) : T w)) Word))
+```
+
+分别是特化未传参数域可见 List witness、后续同名 binder 误使已经编译的旧域失去可见性、空裸 λ 包装阻断相邻调用启发式。保留 R3 的三个失败 fixture；R4 从相同 R3 SHA 增补最小候选：
+
+- 直接在 body adapter 提供**已解析、已编译**的参数域形状证据；使用 term binder 作为查找 key，类型族 telescope 的先前绑定作为解析环境。不从实参猜形状，不重跑原宏，不绕开 checker。不同 ann term/type binder 名、partial、依赖 List、重名遮蔽均有实际用例；后来非 List 绑定必须移除可见旧 List，错误模式长度继续拒绝。
+- 普通 λ 与 immediate λ 均不再按未来同拼写取消已有域。与 #87 独立正式研究的词法 metadata 原则一致，但本实验仅修改隔离 surface；不引入 #87 整树，不改其代码或历史。
+- 恰一 body、无显式结果注解、词法未遮蔽的零元 λ 是本候选的语法 identity，可去掉任意连续层。带显式返回 Π 的零元 λ、存储中间函数、ann 包住 partial 仍为抽象检查边界，且有反例。不扩大强 ann 特化语义。
+
+R4 surface SHA `7ef98dff69cf534382edd5d1b859ea242065386c7996ce135233422c0e7b4279`。完整 run.py 会在旧 46 项之后重现独立发现的 R3 反例，并运行 R4；`--r4-only` 仅重放旧 patch、执行 R3 新反例和 R4 全部回归。老 R3 证据保持不变。仍不宣称正式迁移、全语言支持或强 ann 等价性。
+
+**R4 验收实录：** R3 三反例双模 6/6 预期拒，R4 完整新旧 40/40 预期行为，旧两组 scoped Core exact 对照仍通过。独立随后重跑 #84 原 good、formation-special、formation-stand-reject、alias-ann-reject 各双模式 8/8，宏各一次、强 ann 正反结果不变。两次执行均退出 0。合计本次新增验证 54/54（含明确预期拒），加上上一冻结版 46/46，共 100/100；不是完整正式 CI 或新的数学语义裁决。
