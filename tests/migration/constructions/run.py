@@ -23,7 +23,7 @@ NEG={
     "bad-list-arity": ('(define bad : Null (list Word))', 'interleaved type/value pairs'),
     "bad-star-arity": ('(define bad : Null (list*))', 'explicit tail'),
     "bad-type-star": ('(define bad : U (List*))', 'expected at least the tail type'),
-    "non-first-class-list": ('(define bad : Null list)', 'unbound mathematical name'),
+    "non-first-class-list": ('(define bad : Null list)', 'native binding is not a checked mathematical name'),
     "pack-synthesis": ('(define (bad [a : Word]) : Word (split (pack a a) (z Word) ((x y) x)))', 'pack needs a Sigma type'),
     "legacy-let": ('(define (bad [x : Word]) : Word (let ([y x]) y))', 'unbound mathematical name'),
 }

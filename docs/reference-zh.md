@@ -56,7 +56,7 @@ python3 docs/tutorial-zh/run.py --recheck
 | `(f a b ...)` | 左结合的一元应用；允许部分应用 |
 
 默认项按声明顺序可见，不能前向引用或递归引用。绑定具有词法作用域；
-内层变量可以遮蔽普通外围名称及 Null/null/refl/List 等标准绑定；卫生宏仍引用定义处的绑定。固定核心关键字不能作为数学绑定重用，标准绑定的名称在顶层命名空间保留。
+内层变量、合法原生导入和顶层数学定义可以遮蔽普通外围名称及 U、Word、Pi、lambda、Null/null/refl/List 等数学绑定；卫生宏仍引用定义处的真实绑定，可用显式前缀访问被遮蔽的数学语法。顶层若使用与声明语法同名的数学定义，请通过不同的词法别名书写声明。实际 `:` 分隔符（含其词法别名）暂不作为数学局部绑定，实际原生模块指令 require/provide/define-syntax/define-syntax-rule 暂不允许被数学声明遮蔽；这两个例外是当前表层语法/分流策略，不是数学规则。`_`、私有 `#%refl` 与已移除的 `imports` 名称仍由表层作专门诊断。
 同一 λ、Π 或 Σ 绑定组禁止普通同名绑定；`_` 可重复，每次独立占一个位置但没有可引用的名字。在数学表达式中写 `_`（含后续参数类型、结果类型或正文）一律定位到引用处拒绝。List 构造的重复前缀规则独立，见下文。无显式标注的匿名 λ 不凭自身综合类型，常用
 ann 补足应用的函数头类型。没有一般类型推断或隐式参数搜索。内联变量标注、直接可见的 RHS 显式 ann 或带类型 λ 可建立顶层定义，原类型与正文均通过原始源检查。已有独立签名时保留 RHS 标注并检查两个断言；不要同时重复独立签名与内联具名/变量签名。宏展开后才出现的显式标注不能自动建立顶层定义，可先写独立签名。嵌套函数头目前只支持显式带类型的组（语法递归，不是递归函数定义）；内层头的参数组先进入作用域，外层组的参数类型可引用之前组及本组前序字段。不同组可以词法遮蔽同名绑定，同组仍禁止重复；空组折叠，不展平成一组以改变遮蔽。
 
@@ -250,7 +250,7 @@ J 的 y、q 只绑定在 C 中，k 在原上下文中检查；对实际反身证
 | 顶层 `(match-define (marked A x pr) p)` | 检查整个对象并生成普通投影绑定；不揭开 opaque |
 | 顶层 `(match-define (list x y) (ann p (List A B)))` | 非空 List 模式需要显式 scrutinee 形状 |
 
-List 模式要求精确长度和正确 Null 尾端。宏展开后的变量 scrutinee 按绑定身份抽象返回类型；一般表达式及显式 ann 使用常值族。需要依赖一般表达式或有选择地依赖时，用 fresh typed λ 命名或直接写 split；空模式沿用检查具体值的历史规则。可见 List 类型以已经展开的类型保留原词法身份；无法识别时显式标注。多个局部 match-define
+List 模式要求精确长度和正确 Null 尾端。宏展开后的变量 scrutinee 按绑定身份抽象返回类型（同一数学定义的导入别名共享其身份）；一般表达式及真正的数学 ann 语法使用常值族。如果 ann 名称被数学变量遮蔽，不会把普通函数调用当作显式标注，可用前缀访问原语法。需要依赖一般表达式或有选择地依赖时，用 fresh typed λ 命名或直接写 split；空模式沿用检查具体值的历史规则。可见 List 类型以已经展开的类型保留原词法身份；无法识别时显式标注。多个局部 match-define
 的后续层可能要显式写结果和可见 List 类型。当前不会一般性猜测依赖
 motive，没有字面量、多分支、可失败或任意嵌套模式，没有通用 let、
 begin、局部定义块或递归。细节见[教程](tutorial-zh/README.md)。
@@ -268,7 +268,6 @@ begin、局部定义块或递归。细节见[教程](tutorial-zh/README.md)。
 ```racket
 #lang pre-pie
 (require (rename-in pre-pie/math [sym reverse-proof]))
-(imports reverse-proof)
 
 (define-syntax-rule (retain result unused)
   ((ann (lambda (x) result) (-> Word Word)) unused))
@@ -286,21 +285,28 @@ begin、局部定义块或递归。细节见[教程](tutorial-zh/README.md)。
 [client](tutorial-zh/examples/05-client.rkt)。
 
 - Racket 的 require/provide 管理原生绑定，rename-in、rename-out、
-  prefix-in、only-in、all-from-out、submod、file 等导入/导出规格可用。
-  imports 注册允许进入数学语言的已检查来源。
-- define-syntax-rule 与表达式位置的卫生 transformer 结果进入数学检查；
-  不是任意顶层宏、任意 phase 扩展或宿主 Racket 代码沙箱。
-- 重命名、重导出传递同一已检查 descriptor，而不按打印名合并不同身份。
+  prefix-in、only-in、except-in、all-from-out、submod、file 等导入/导出规格可用。
+  默认 require 后，数学位置按词法绑定自动识别数学定义，不必重复登记；
+  for-syntax 保留 Racket 相位语义。
+- define-syntax-rule、define-syntax 与表达式位置的卫生 transformer 结果进入数学检查。
+  数学 U、Word、Π、Σ、λ、: 等是原生卫生语法绑定（不是按拼写识别的宿主标识符）；
+  Racket 宿主宏可用 (require (prefix-in pp: pre-pie/base)) 并在模板使用 pp:lambda、pp:Word、pp:: 等。
+  直接使用 Racket 的 lambda 不会被当作数学语法。局部绑定或导入可以遮蔽数学名，
+  可用显式前缀访问原数学绑定；局部绑定不占用 intrinsic : 分隔符的词法身份。
+  模块目前先分流原生 require/provide/define-syntax/define-syntax-rule，再处理数学声明；
+  不支持任意顶层宏、导入后才出现的宿主指令别名或完整有序宿主展开。实际原生指令
+  不允许由数学声明遮蔽；同拼写但不同词法身份的数学项可用。
+- 重命名、重导出传递同一数学定义的封闭 phase-1 标记，指向隐藏的 phase-0 descriptor，而不按打印名合并不同身份。标记不是证明证书；实际定义仍在模块初始化时检查。
 - 透明定义可展开；不透明定义先检查正文再隐藏正文，
   客户端只能使用其类型与导出的数学接口。相同内部表示不使
   不同不透明身份定义相等。
 - 当前不是通用模块签名/实例化、第一类模块、普遍生成式抽象体系、
-  跨机器持久认证。宏及宿主属性不能替代可信检查；正常 imports 只接受已检查的数学 descriptor，不承诺任意宿主程序的安全边界或沙箱。
+  跨机器持久认证。宏及宿主属性不能替代可信检查；数学源码只接受真实数学绑定及核检后的 descriptor，不承诺任意宿主程序的安全边界或沙箱。
 
 ## 7. 普通数学库：全部公开数学函数
 
 库不是额外公理，可用 `(require pre-pie/math)` 聚合或逐模块引用，
-再以 imports 指明函数。源码链接也是精确类型与证明定义；
+直接使用需要的数学函数。源码链接也是精确类型与证明定义；
 这些函数的类型参数 A、B、C 之类是小类型。
 
 | 模块 | 名称与职责 |

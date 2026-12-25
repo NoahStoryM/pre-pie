@@ -48,18 +48,23 @@ normally silent. `Word` is an abstract small type, not a machine integer.
   inverse laws).
 - [Research roadmap after Stage 1](docs/research-roadmap.md).
 
-A mathematical library is imported through Racket's module system, then its
-checked mathematical bindings are made available with `imports`:
+A mathematical library uses native Racket module imports. Checked definitions
+are recognized automatically when referenced in mathematical source:
 
 ```racket
 #lang pre-pie
 (require pre-pie/math)
-(imports sym)
 
 (define (back [A : U] [a : A] [b : A] [p : (= A a b)])
   : (= A b a)
   (sym A a b p))
 ```
+
+Native require modifiers preserve lexical identity. Racket host values are
+not mathematical definitions; a host macro that constructs mathematical syntax
+can explicitly import the corresponding Pre-Pie syntax bindings. The current
+module adapter does not implement arbitrary ordered top-level macro expansion
+or bootstrapping of imported aliases for native host directives.
 
 The tutorial runner can be used without installing the package. It sets up its
 own temporary collection and instantiates complete examples, including expected

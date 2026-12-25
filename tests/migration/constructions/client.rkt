@@ -1,6 +1,5 @@
 #lang pre-pie
 (require "provider.rkt" (rename-in pre-pie/base [cons* other]))
-(imports factory other Carrier carrier-id alias-id)
 (define (go [a : Word]) : (Σ ([x : Word]) (= Word x x))
   (factory Word a (λ (x) (= Word x x)) (refl Word a)))
 (define (go2 [a : Word]) : (Σ ([x : Word]) (= Word x x))

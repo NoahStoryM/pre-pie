@@ -9,7 +9,6 @@
   (define token : Null null))
 (module client pre-pie/base
   (require (rename-in (submod ".." relay) [f2 f] [fst2 one] [snd2 two] [mk2 make] [l2 left] [r2 right]))
-  (imports f one two make left right)
   (define (mk-part [a : Word]) : (Π ([F : (-> Word U)] [b : (F a)]) (Σ ([t : Word]) (F t))) ((f Word) a))
   (define (ho [g : (-> (Pair Word Word) Word)] [x : Word]) : Word (g (make Word x Word x)))
   (define (test [x : Word]) : (= Word (ho (left Word Word) x) (right Word Word (make Word x Word x))) (refl Word x))

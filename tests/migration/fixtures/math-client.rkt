@@ -1,6 +1,5 @@
 #lang pre-pie
 (require "math-facade.rkt" pre-pie/math)
-(imports contract unit-contract pair-unit-right-elim pair-assoc-left-right pair-assoc-left pair-assoc-right)
 (record empty () #:type-name Empty)
 (record one ([w : Word]) #:type-name One)
 (define (empty-unit [u : Empty]) : (= Null null u)

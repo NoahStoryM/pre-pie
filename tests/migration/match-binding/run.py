@@ -3,7 +3,7 @@ import os, re, subprocess, tempfile
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[2]
 RACKET = os.environ.get("RACKET", "racket")
-POS = ("positive", "once-ann", "once-result", "once-scrutinee", "once-shape", "once-nested")
+POS = ("positive", "once-ann", "once-result", "once-scrutinee", "once-shape", "once-nested", "module-interop", "module-interop-once")
 NEG = {
     "zero-wrong": ("(record E () #:type-name Empty)\n(define (bad) : Word (match E [(E) null]))", "type mismatch"),
     "old-motive": ("(record cell ([x : Word]) #:type-name Cell)\n(define (bad [p : Cell]) : Word (match p #:motive (z Word) [(cell x) x]))", "match no longer accepts"),
@@ -40,4 +40,16 @@ with tempfile.TemporaryDirectory(prefix="prepie-match-") as td:
             assert "budget exhausted" not in r.stderr and "contract violation" not in r.stderr,r.stderr
             assert re.search(re.escape(p.name)+r":\d+:\d+:",r.stderr),r.stderr
             print("PASS rejection",name,audit,flush=True)
-print(f"PASS match binding: {len(POS)} positive + {len(NEG)} negative modules in both modes")
+    interop_neg={
+        "module-interop-constant-bad": "type mismatch",
+        "module-interop-shadow-bad": "List pattern needs visible List type",
+    }
+    for name,needle in interop_neg.items():
+        p=HERE/(name+".rkt")
+        for audit in (False,True):
+            r=run(p,audit)
+            assert r.returncode!=0 and needle in r.stderr,(name,audit,r.stdout,r.stderr)
+            assert "budget exhausted" not in r.stderr and "contract violation" not in r.stderr,r.stderr
+            assert re.search(re.escape(p.name)+r":\d+:\d+:",r.stderr),r.stderr
+            print("PASS rejection",name,audit,flush=True)
+print(f"PASS match binding: {len(POS)} positive + {len(NEG)+len(interop_neg)} negative modules in both modes")

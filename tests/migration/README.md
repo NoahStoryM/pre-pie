@@ -32,3 +32,31 @@ fixtures only: direct variable motives become ordinary result annotations,
 and the general-expression motive is lowered to the same annotated nested
 Split core to preserve the exact scoped comparison. The pinned originals,
 the mathematical core, normalization and verifier remain unchanged.
+### Native module binding migration (G1)
+
+The maintained language, examples and math library use native require/provide;
+the former imports directive is deliberately rejected. Mathematical definitions
+carry opaque phase-1 term markers pointing to hidden phase-0 checked slots.
+The marker is neither a certificate nor permission to bypass the original
+source checker or its independent rechecker. Native aliases/reexports preserve
+slot identity; copied authentic term markers still denote that same term.
+Mathematical syntax keywords and separators use lexical free-identifier identity,
+not transformer payload or spelling. An ordinary Racket macro imports Pre-Pie
+syntax explicitly (e.g. pp:lambda, pp:Word, pp::). G1 retains the whole demanded
+provider units; native requires still instantiate their imported modules.
+The fixture runner verifies both modes, reserved-name and scope collisions,
+ordinary host values, intentional top-level directive limitations, and actual
+cold execution of compiled positive and invalid-provider cases.
+
+Historical reference fixtures retain their old explicit registrations. Only
+temporary candidate copies strip the two exact counted historical imports
+directives; the maintained client uses require directly, while its temporary
+reference copy restores the original imports registration. No declarations are
+filtered from exact scoped comparisons.
+
+The joint module/match acceptance adds imported opaque scrutinees with
+renamed aliases and private macro references, selection between distinct
+opaque identities, explicit ann as constant family, shadowing of native
+match/lambda/ann names, actual prefixed colon/List/Pi/lambda/match aliases,
+zero-stage matching, and the nested return-type macro-once case with
+renamed native syntax. It verifies both source modes and exact scoped output.

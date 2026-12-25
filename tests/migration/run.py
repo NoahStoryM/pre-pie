@@ -204,6 +204,19 @@ with tempfile.TemporaryDirectory(prefix="pre-pie-migration-") as temp:
                     raise SystemExit("unexpected history match migration occurrence: " + rel + " " + before)
                 source = source.replace(before, after)
             path.write_text(source)
+        # Native-module migration removes only the exact old registration
+        # directives from disposable copies. The original fixture is still
+        # executed and its entire ordered G1 closure is compared.
+        module_changes = {
+            "modules/client.rkt": "(imports construct project marked-A marked-proof token-A token-x token-proof)\n",
+            "ctp/client.rkt": "(imports E EArr diagonal dupE)\n",
+        }
+        for rel, old_imports in module_changes.items():
+            path = migrated / rel
+            source = path.read_text()
+            if source.count(old_imports) != 1:
+                raise SystemExit("unexpected history import migration occurrence: " + rel)
+            path.write_text(source.replace(old_imports, ""))
         return migrated
     if args.group in ("surface","math","docs"):
         origin("formal-origin",formal_env,ROOT/"lang/reader.rkt")
@@ -238,12 +251,26 @@ with tempfile.TemporaryDirectory(prefix="pre-pie-migration-") as temp:
             env=formal_env,required=("PASS explicit pair API:",),timeout=600)
         run("match-binding", ["python3",HERE/"match-binding/run.py"],
             env=formal_env,required=("PASS match binding:",),timeout=600)
+        run("native-module-bindings", ["python3",HERE/"module-bindings/run.py"],
+            env=formal_env,required=("PASS module bindings:",),timeout=600)
         run("typed-lambda-orthogonality", ["python3",HERE/"typed-lambda/run.py"],
             env=formal_env,required=("PASS typed lambda:",),timeout=600)
         for file in ("same-source.rkt","client.rkt"):
             label=Path(file).stem
             src=HERE/"fixtures"/file
-            old=trace(label+"-reference",src,collect_env(old_collection))
+            old_src=src
+            if file=="client.rkt":
+                # Preserve the old module's explicit registration in a temporary
+                # fixture copy without putting old syntax in the maintained source.
+                old_fixtures=mount/"reference-fixtures"
+                shutil.copytree(HERE/"fixtures",old_fixtures)
+                old_src=old_fixtures/file
+                text=old_src.read_text()
+                line='(require "facade.rkt" (rename-in "provider.rkt" [Public Original] [seal original-pass]))\n'
+                if text.count(line)!=1:
+                    raise SystemExit("unexpected reference client require")
+                old_src.write_text(text.replace(line,line+"(imports Hidden pass Original original-pass)\n"))
+            old=trace(label+"-reference",old_src,collect_env(old_collection))
             new=trace(label+"-formal",src,formal_env)
             audited=trace(label+"-formal-audit",src,formal_env,audit=True)
             compare(label+"-old-new",old,new)

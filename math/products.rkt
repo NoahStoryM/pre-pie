@@ -1,6 +1,5 @@
 #lang pre-pie
 (require "unit.rkt")
-(imports unit-contract)
 (provide pair-swap pair-swap-involutive
          pair-assoc-left pair-assoc-right pair-assoc-left-right
          pair-assoc-right-left
