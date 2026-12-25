@@ -1,6 +1,6 @@
 # Pre-Pie 入门：用 Base 写数学程序
 
-面向熟悉 Racket / Typed Racket 的程序员。学习重点是**普通定义、类型依赖、证明和派生语法**，而不是实现细节。本教程使用已合入 master 的阶段一正式 collection，保留 [#61 的隔离 Base 原型](https://github.com/NoahStoryM/pre-pie/pull/61) 的数学语义与 [研究汇流基线](https://github.com/NoahStoryM/pre-pie/tree/0b2051ecc0fd0459f1b114385de3bb2db1c1031e/docs/tutorial-zh-base-candidate) 的已验收内容，并新增普通数学库。它承接 [#45 的冻结中文教程（旧版，完整历史）](https://github.com/NoahStoryM/pre-pie/tree/0ee1e3ae10d9acd60398ae2879a82ba3aee09486/docs/tutorial-zh)。**本文档描述当前 checkout，局部绑定迁移基于冻结 master [50afdf21](https://github.com/NoahStoryM/pre-pie/tree/50afdf2102c4c07f3cc747b56932c8f5b83a59e1)；[Base #70](https://github.com/NoahStoryM/pre-pie/pull/70) 后的 [显式积接口 #73](https://github.com/NoahStoryM/pre-pie/pull/73)、[match #76](https://github.com/NoahStoryM/pre-pie/pull/76) 和 [原生模块 #77](https://github.com/NoahStoryM/pre-pie/pull/77) 及 [Type0 #79](https://github.com/NoahStoryM/pre-pie/pull/79) 已合入，局部绑定来自 [#80](https://github.com/NoahStoryM/pre-pie/issues/80) 的独立迁移，不表示草稿已合入或发版。** [#70 历史基线 3916adc1](https://github.com/NoahStoryM/pre-pie/tree/3916adc1c7f027d84437109aa04dd3696c3d814a) 保留。
+面向熟悉 Racket / Typed Racket 的程序员。学习重点是**普通定义、类型依赖、证明和派生语法**，而不是实现细节。本教程使用已合入 master 的阶段一正式 collection，保留 [#61 的隔离 Base 原型](https://github.com/NoahStoryM/pre-pie/pull/61) 的数学语义与 [研究汇流基线](https://github.com/NoahStoryM/pre-pie/tree/0b2051ecc0fd0459f1b114385de3bb2db1c1031e/docs/tutorial-zh-base-candidate) 的已验收内容，并新增普通数学库。它承接 [#45 的冻结中文教程（旧版，完整历史）](https://github.com/NoahStoryM/pre-pie/tree/0ee1e3ae10d9acd60398ae2879a82ba3aee09486/docs/tutorial-zh)。**本文档描述当前 checkout，局部版本迁移基于已合并局部绑定 #87 的 master [a45c1b61](https://github.com/NoahStoryM/pre-pie/tree/a45c1b61af1f9dcbc70c9254fb143174a75c5829)；[Base #70](https://github.com/NoahStoryM/pre-pie/pull/70) 后的 [显式积接口 #73](https://github.com/NoahStoryM/pre-pie/pull/73)、[match #76](https://github.com/NoahStoryM/pre-pie/pull/76) 和 [原生模块 #77](https://github.com/NoahStoryM/pre-pie/pull/77) 及 [Type0 #79](https://github.com/NoahStoryM/pre-pie/pull/79) 已合入，局部绑定来自 [#80](https://github.com/NoahStoryM/pre-pie/issues/80) 的独立迁移。局部 set! 来自 [#86](https://github.com/NoahStoryM/pre-pie/pull/86) 的研究并按最新裁决迁移；不表示本次迁移草稿已合入或发版。** [#70 历史基线 3916adc1](https://github.com/NoahStoryM/pre-pie/tree/3916adc1c7f027d84437109aa04dd3696c3d814a) 保留。
 
 ## 0. 运行和阅读方式
 
@@ -107,6 +107,31 @@ python3 docs/tutorial-zh/run.py --recheck
 - 大 Σ 的居民可以用局部定义命名；目前让 let 自身在**类型形成位置**返回大类型（而不是小类型值或大类型居民）仍有限制。不能把它当 Type0 的居民，也不增加宇宙。
 
 例如 `(λ (x x) x)` 与 `(λ (x) (λ (x) x))` 的 scoped Core 相同；最内层的 x 被引用。Π/Σ 的同组域类型依次处于之前参数的作用域。旧模式/record 字段的重名限制以及同块内部普通 define 的重名限制不变。见反例 21–25。局部 `match-define` 本身仍是旧抽象解构，字段不自动变成具体投影；例如从一个装有 Word 的 Marked 中解出的抽象 A 与 x 仍按字段依赖检查。
+
+
+### 1.2 对局部名称创建新版本：set!
+
+完整文件：[09-local-versions.rkt](examples/09-local-versions.rkt)。
+
+```racket
+(define (steps [a : Word] [f : (-> Word Word)] [g : (-> Word Word)]) : Word
+  (define x a)
+  (set! x (f x))
+  (set! x (g x))
+  x)
+```
+
+等价于用新鲜的 x0、x1、x2 写 `let*`，不是把旧 x 存储位置改写。每个 RHS 都使用当时可见的旧版本，新版本允许改变类型；此前建立的函数闭包、依赖类型和证明仍引用旧版本。需要类型标注时写 `(set! x (ann e T))`，不支持 `(set! x : T e)`。
+
+```racket
+(define (type-change [w : Word]) : Word
+  (define x Word)
+  (set! x (ann w x))
+  x)
+```
+
+上例旧 x 是 Word 类型，新 x 是 w；ann 的完整判断仍在旧环境中检查。set! 仅用于同一正文块先前普通 define 创建的仍可见具名绑定；参数、let/let* 绑定、模式字段、匿名、顶层和外块名称不能重绑。末尾必须有表达式。不是 Racket 的赋值、Void 或运行时 Store。见反例 26–28。
+
 
 ## 2. Pair、Null 和定长异构 List
 
@@ -296,6 +321,7 @@ Racket 的 `require/provide` 管理原生绑定；数学源码默认自动识别
 | 12、13 | type-name 必须明确，依赖字段证据必须符合类型 |
 | 14、15、16、17 | 当前表层限制：一般 motive 推断、schema 导出、无显式标注的顶层定义、名义 Struct |
 | 18、19、20 | Null 收缩不是判断 η；普通小类型库不接受大载体；积的同构不是类型定义相等 |
+| 26、27、28 | set! 不重绑参数、不接受内联冒号标注、旧 proof 不自动迁移到新值 |
 
 检查器报错位置仍关联源码；内部规范名可能出现在诊断。**预算耗尽表示没有得到判断，不是数学反例。** 教程 runner 不把预算耗尽当作预期类型拒绝。
 

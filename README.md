@@ -102,8 +102,9 @@ type and identity. Ascription is a checking aid erased before core reduction.
 Base exposes the core pack/split rules directly and derives arrows and
 automatic currying, explicitly typed anonymous lambdas, explicitly typed
 nested function headers, inline or ascribed variable definitions, and
-nonrecursive transparent local let/let*/internal definitions from
-the same ordinary source checking path, Pair/Pairof,
+nonrecursive transparent local let/let*/internal definitions and sequential
+local set! (fresh checked binding versions, not mutation) from the same ordinary
+source checking path, Pair/Pairof,
 first-class explicit small-product cons/car/cdr and dependent
 cons*/car*/cdr*, the contractible Null/null,
 finite List*/List and dependent list*/list, anonymous `_` binders,

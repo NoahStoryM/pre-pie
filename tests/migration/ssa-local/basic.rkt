@@ -1,0 +1,105 @@
+#lang pre-pie
+(define (continue [a : Word] [f : (-> Word Word)] [g : (-> Word Word)]) : Word
+  (define x : Word a)
+  (set! x (f x))
+  (set! x (g x))
+  x)
+(define (type-change [a : Word]) : Word
+  (define x : Type0 Word)
+  (set! x a)
+  x)
+(define (rhs-old [a : Word]) : Word
+  (define x a)
+  (set! x (cons Word x Word x))
+  (car Word Word x))
+(define (closure-old [a : Word] [b : Word]) : (= Word a a)
+  (define x a)
+  (define (old [q : Word]) : Word x)
+  (set! x b)
+  (refl Word (old b)))
+(define (proof-old [a : Word] [b : Word]) : (= Word a a)
+  (define x a)
+  (define p : (= Word x x) (refl Word x))
+  (set! x b)
+  p)
+(define (type-old [a : Word]) : Word
+  (define T Word)
+  (define x : T a)
+  (set! T (Pair Word Word))
+  x)
+(define (new-version [a : Word] [b : Word]) : (= Word b b)
+  (define x a)
+  (set! x b)
+  (refl Word x))
+(define (independent-expression [a : Word] [b : Word]) : (= Word a a)
+  (define x a)
+  (define (other [q : Word]) : Word
+    (define x q)
+    (set! x b)
+    x)
+  (define _ (other a))
+  (refl Word x))
+(define (unused-version [a : Word] [f : (-> Word Word)]) : Word
+  (define x a)
+  (set! x (f x))
+  a)
+(define (local-pattern-continuation [a : Word] [b : Word]) : Word
+  (define x a)
+  (define p : (List Word Word) (list Word a Word b))
+  (match-define (list left right) p)
+  (set! x right)
+  x)
+(define (large-value [a : Word]) : (Σ ([A : Type0]) A)
+  (define x a)
+  (set! x (ann (pack Word x) (Σ ([A : Type0]) A)))
+  x)
+(define (anonymous [a : Word]) : Word
+  (define _ a)
+  (define x a)
+  (set! x a)
+  (define _ x)
+  x)
+(define (shadow-keyword [a : Word]) : Word
+  (define (set! [x : Word]) : Word x)
+  (set! a))
+(define (typed-rhs-old [w : Word]) : Word
+  (define x Word)
+  (set! x (ann w x))
+  x)
+(define (typed-rhs-function [w : Word]) : Word
+  (define x w)
+  (set! x (ann (λ (q) q) (-> Word Word)))
+  (x w))
+(define (shadow-parameter [x : Word] [b : Word]) : (= Word b b)
+  (define x x)
+  (set! x b)
+  (refl Word x))
+
+; Owner introduced after a pattern (not the pattern field itself).
+(define (pattern-then-definition [a : Word] [b : Word]) : (= Word b b)
+  (define p : (List Word) (list Word a))
+  (match-define (list x) p)
+  (define x x)
+  (set! x b)
+  (refl Word x))
+; A signature/definition is one ordinary local declaration.
+(define (signed-owner [a : Word]) : Word
+  (: x Word)
+  (define x a)
+  (set! x (ann (λ (z) z) (-> Word Word)))
+  (x a))
+; Versioning must not cause stale visible List shape.
+(define (replace-shape [a : Word] [b : Word]) : Word
+  (define p : (List Word) (list Word a))
+  (set! p (ann (list Word a Word b) (List Word Word)))
+  (match p [(list x y) y]))
+; Fresh macro-introduced owners may coexist.
+(define-syntax-rule (step-hidden value)
+  (let ()
+    (define z value)
+    (set! z value)
+    z))
+(define (hygienic-owner [a : Word] [b : Word]) : Word
+  (define z a)
+  (define _ (step-hidden b))
+  z)
