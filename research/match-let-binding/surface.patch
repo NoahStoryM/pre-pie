@@ -1,0 +1,183 @@
+--- a/private/surface.rkt
++++ b/private/surface.rkt
+@@ -119,7 +119,7 @@
+           [(free-identifier=? op #'pie-list*) 'explicit]
+           [else #f]))
+   (define atoms '(U Word))
+-  (define specials '(Pi Π Sigma Σ lambda λ J split Pair pack car cdr Id = -> → ann))
++  (define specials '(let Pi Π Sigma Σ lambda λ J split Pair pack car cdr Id = -> → ann))
+   (define (like s d) (datum->syntax s d s s))
+   (define (fresh s) (like s (gensym (syntax-e s))))
+   (define (local-ref x env)
+@@ -278,10 +278,12 @@
+     (match (syntax->list pat)
+       [(cons op _) (and (identifier? op) (free-identifier=? op #'pie-list))]
+       [_ #f]))
++  (define match-visible-origin (gensym 'match-visible-origin))
++  (define match-compiled-shape (gensym 'match-compiled-shape))
++  (define match-compiled-result (gensym 'match-compiled-result))
+   (define (prepare-visible-list value pat visible)
+-    (if (and (list-pattern? pat) (identifier? value))
+-        (let ([ty (local-ref value visible)])
+-          (if ty (like value (list 'ann value ty)) value))
++    (if (list-pattern? pat)
++        (syntax-property value match-visible-origin visible)
+         value))
+   (define (add-result-annotation body expected [visible '()])
+     (match (syntax->list body)
+@@ -321,7 +323,8 @@
+        (define inherited
+          (filter (lambda (entry)
+                    (not (or (mentions-any? (car entry) (or xs '()))
+-                            (mentions-any? (cdr entry) (or xs '())))))
++                            (and (not (syntax-property (cdr entry) match-compiled-shape))
++                                 (mentions-any? (cdr entry) (or xs '()))))))
+                  visible))
+        (if info (like body (list op args (add-result-annotation inner (car info)
+                                                    (append (cdr info) inherited)))) body)]
+@@ -336,7 +339,7 @@
+          [_ body])]
+       [(list op value marker result clause)
+        #:when (and (eq? (syntax-e op) 'match)
+-                   (memq (syntax-e marker) '(: #:motive)))
++                   (eq? (syntax-e marker) ':))
+        (match (syntax->list clause)
+          [(list pat _) (like body (list op (prepare-visible-list value pat visible)
+                                            marker result clause))]
+@@ -354,23 +357,17 @@
+       ids)
+     ;; Elaborate a fixed telescope pattern to nested split with a checked
+     ;; motive, independently of record/List spelling.
+-    (define (emit-pattern shape value xs marker result body)
++    (define (emit-pattern shape value xs marker result body [anchor value])
+       ;; An underscore is an irrefutable ignored binder, fresh per slot.
+       (define actual-xs (map (lambda (x) (if (wildcard? x) (fresh x) x)) xs))
+       (define-values (ids env) (bind actual-xs locals s))
+       (define p0 (go value))
+       (define body* (go body env))
+-      (define-values (result* chosen)
+-        (case (syntax-e marker)
+-          [(:) (values (go result)
+-                         (and (identifier? value)
+-                              (or (local-ref value locals) (global-ref value globals))))]
+-          [(#:motive)
+-           (match (syntax->list result)
+-             [(list (? identifier? whole) type)
+-              (define-values (zs ez) (bind (list whole) locals s))
+-              (values (go type ez) (car zs))]
+-             [_ (raise-syntax-error 'pre-pie "expected #:motive (whole Type)" s result)])]))
++      (define result* (or (syntax-property result match-compiled-result) (go result)))
++      (define chosen
++        (and (identifier? anchor)
++             (not (syntax-property anchor fixed-null-origin))
++             (or (local-ref anchor locals) (global-ref anchor globals))))
+       (define (subst t replacement)
+         (if chosen (replace-identities t (list (cons chosen replacement))) t))
+       (define (pack-prefix prefix tail)
+@@ -393,7 +390,9 @@
+            (like s (list 'split scrutinee (list whole motive)
+                          (list (list head tail) branch)))]))
+       (descend (as-record p0) '() ids))
+-    (define (compile-match value marker result clause)
++    (define (compile-match raw-value marker result clause)
++      (define visible (or (syntax-property raw-value match-visible-origin) '()))
++      (define value (outer-expand raw-value (sub1 fuel)))
+       (match (syntax->list clause)
+         [(list pat body)
+          (match (syntax->list pat)
+@@ -412,20 +411,29 @@
+                (define vv (syntax->list value))
+                (define-values (plain ty)
+                  (cond
++                   [(and (identifier? value) (local-ref value visible))
++                    (values value (local-ref value visible))]
+                    [(and vv (= (length vv) 3) (eq? (syntax-e (car vv)) 'ann))
+                     (values (cadr vv) (caddr vv))]
+                    [(null? xs) (values value (like s (list #'pie-List)))]
+                    [else (raise-syntax-error 'pre-pie "List pattern needs visible List type (or ann scrutinee (List ...))" s value)]))
+-               (match (syntax->list ty)
++               (define compiled (syntax-property ty match-compiled-shape))
++               (cond
++                 [compiled
++                  (unless (= (length xs) (car compiled))
++                    (raise-syntax-error 'pre-pie "List pattern arity" s pat))
++                  (emit-pattern (cdr compiled) plain xs marker result body value)]
++                 [else
++                  (match (syntax->list ty)
+                  [#f #:when (and (null? xs) (identifier? ty)
+                                  (free-identifier=? ty #'null-type) (not (local-ref ty locals)))
+-                  (emit-pattern (go ty) plain xs marker result body)]
++                  (emit-pattern (go ty) plain xs marker result body value)]
+                  [(cons (? identifier? list-op) types)
+                   #:when (and (free-identifier=? list-op #'pie-List) (not (local-ref list-op locals)))
+                   (unless (= (length xs) (length types))
+                     (raise-syntax-error 'pre-pie "List pattern arity" s pat))
+-                  (emit-pattern (go ty) plain xs marker result body)]
+-                 [_ (raise-syntax-error 'pre-pie "List pattern requires a visible List shape" s ty)])]
++                  (emit-pattern (go ty) plain xs marker result body value)]
++                 [_ (raise-syntax-error 'pre-pie "List pattern requires a visible List shape" s ty)])])]
+               [else (raise-syntax-error 'pre-pie "unknown record/List constructor pattern" s ctor)])]
+            [_ (raise-syntax-error 'pre-pie "expected record or List pattern" s pat)])]
+         [_ (raise-syntax-error 'pre-pie "expected exactly one irrefutable pattern clause" s clause)]))
+@@ -607,12 +615,58 @@
+                                 (andmap (lambda (label) (assq label labels+vars)) labels))
+                      (raise-syntax-error 'pre-pie "missing, unknown, or duplicate pattern field" s named))
+                    (define xs (map (lambda (label) (cdr (assq label labels+vars))) labels))
+-                   (emit-pattern shape value xs colon result body)]
++                   (emit-pattern shape (outer-expand value (sub1 fuel)) xs colon result body)]
+                   [_ (raise-syntax-error 'pre-pie "malformed record operation" s)])]
++               [(list 'let raw colon result body)
++                #:when (eq? (syntax-e colon) ':)
++                (match (syntax->list raw)
++                  [(list field)
++                   (match (syntax->list field)
++                     [(list (? identifier? name) sep type rhs)
++                      #:when (and (eq? (syntax-e sep) ':) (not (wildcard? name)))
++                      (define-values (ids env) (bind (list name) locals s))
++                      (define a (go type))
++                      (define checked-rhs (like rhs (list 'ann (go rhs) a)))
++                      (define arity
++                        (match (syntax->list type)
++                          [(cons (? identifier? op) ts)
++                           #:when (and (free-identifier=? op #'pie-List)
++                                       (not (local-ref op locals))
++                                       (not (global-ref op globals)))
++                           (length ts)]
++                          [#f #:when (and (identifier? type)
++                                          (free-identifier=? type #'null-type)
++                                          (not (local-ref type locals)))
++                              0]
++                          [_ #f]))
++                      (define visible
++                        (if arity
++                            (list (cons name
++                                  (syntax-property type match-compiled-shape (cons arity a))))
++                            '()))
++                      (define result* (go result env))
++                      (define expected
++                        (match (syntax->list body)
++                          [(list op _ _) #:when (eq? (syntax-e op) 'match)
++                           (syntax-property result match-compiled-result result*)]
++                          [_ result]))
++                      (define body* (go (add-result-annotation body expected visible) env))
++                      (define mappings (list (cons (car ids) checked-rhs)))
++                      (define b (replace-identities body* mappings))
++                      (define c (replace-identities result* mappings))
++                      (define dummy (fresh (like s 'unused)))
++                      (like s (list (like s (list 'ann
++                                  (like s (list 'lambda (list dummy) b))
++                                  (like s (list '-> a c))))
++                                    checked-rhs))]
++                     [_ (raise-syntax-error 'pre-pie "expected [name : Type value]" s field)])]
++                  [_ (raise-syntax-error 'pre-pie "experimental let needs exactly one typed binding" s raw)])]
++               [(list 'let _ ...)
++                (raise-syntax-error 'pre-pie "experimental let needs : Result" s)]
+                [(list 'match value clause)
+-                (raise-syntax-error 'pre-pie "match needs an ordinary : Result or #:motive here (expected result not syntactically available)" s)]
++                (raise-syntax-error 'pre-pie "match needs : Result here (expected result not syntactically available)" s)]
+                [(list 'match value marker result clause)
+-                #:when (memq (syntax-e marker) '(: #:motive))
++                #:when (eq? (syntax-e marker) ':)
+                 (compile-match value marker result clause)]
+                [(list 'match _ ...)
+                 (raise-syntax-error 'pre-pie "only one irrefutable record/List pattern clause supported" s)]
