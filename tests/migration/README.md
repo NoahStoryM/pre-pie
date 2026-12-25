@@ -18,3 +18,17 @@ The source corpus includes #61's pinned nine positive/31 negative original fixtu
 The tutorial runner tests the actual candidate collection and all positive/negative code examples. The historical questions are retained under their own real old/new research collections and are not used to claim new formal documentation. No new universe, equality rule, normalization algorithm or runtime construct is tested as a newly implemented language feature.
 
 The construction suite (`tests/migration/constructions/run.py`) exercises public explicit ordinary cons/car/cdr and dependent cons*/car*/cdr* as checked ordinary functions and large checking-only pack, list*/list explicit and synthetic tails, sequential repeated identities, native macros evaluated once, cross-module aliases, and anonymous binder/refusal cases. The internally generated Null tail is protected in both arrow directions (it is neither an abstractable occurrence nor an anchor); explicit user occurrences are ordinary. Historical scoped equality uses the exact full closure. Unused automatic product-function imports may be omitted before source assembly; explicit or used dependencies are retained and checked. The pinned history stays byte-identical; only disposable fixture copies translate legacy projections to explicit Split motives to preserve exact scoped comparison. Raw `.pp` and the pinned kernel syntax are unchanged; no Base compatibility fallback remains.
+
+### Match binding migration
+
+`match-binding/run.py` verifies the migrated variable/general-expression rule,
+explicit ann as a constant anchor, lexical shadowing, large records, nested
+flat patterns, and macro-once behavior in scrutinee, explicit annotation,
+visible List shape, result type, and nested codomain. The previous
+`list-shadow` conservative rejection is now a scoped positive case; a real
+outer/inner type confusion remains a negative case. Old public explicit
+match motives are rejected. The history adapter changes selected copied
+fixtures only: direct variable motives become ordinary result annotations,
+and the general-expression motive is lowered to the same annotated nested
+Split core to preserve the exact scoped comparison. The pinned originals,
+the mathematical core, normalization and verifier remain unchanged.

@@ -166,16 +166,16 @@ python3 docs/tutorial-zh/run.py --recheck
 - 字段共享一个依赖环境。模式将已有证据取出，不需要 programmer 手写层层 split。空记录就是 Null，单字段记录仍有 Null 尾端。两个记录若同顺序的字段类型在对应绑定下定义相等，则其结构类型可转换；标签不赋予名义身份。
 - Marked 含有 A : U，是大类型，不可写为 `(: Marked U)`。这里类型名是局部结构 schema；名义 `struct` 仍待研究。
 
-**何时需要更多标注？** 直接注解且可见签名足够时，省略 motive 就像上面的 certificate。当前自动推断范围有限；例如 `(: read-carrier (Π ([p : Marked]) U))` 与 `(define (read-carrier q) ...)` 的参数名字不同，写 `(match q : U [(marked A x proof) A])` 即可。任意表达式的依赖消去可以显式写 `#:motive`（whole 在目标中绑定）：
+**何时需要更多标注？** 直接注解且可见签名足够时，省略返回类型标注就像上面的 certificate。当前自动推断范围有限；例如 `(: read-carrier (Π ([p : Marked]) U))` 与 `(define (read-carrier q) ...)` 的参数名字不同，写 `(match q : U [(marked A x proof) A])` 即可。宏展开后的变量匹配按该变量的词法绑定身份抽象返回类型；一般表达式（包括显式 ann）采用常值族。需要依赖一般表达式，可通过普通的带类型 λ 先命名：
 
 ```racket
 (define (from-expression [w : Word]) : (= Word w w)
-  (match (mark-word w (refl Word w))
-    #:motive (q (= (marked-A q) (marked-x q) (marked-x q)))
-    [(marked A x proof) proof]))
+  ((λ ([q : Marked]) : (= (marked-A q) (marked-x q) (marked-x q))
+     (match q [(marked A x proof) proof]))
+   (mark-word w (refl Word w))))
 ```
 
-这里 `mark-word` 是文件中已定义的部分应用。List 模式若看不见 `List ...` 形状，可给 scrutinee 写 `ann`。多个局部 match-define 的后续层可能还需普通 `: Result` 和可见 List 类型。跨 λ 组若发生名称遮蔽，不能安全借用外层原始 List 类型时也会保守拒绝，请换名或显式给出正确类型。当前不承诺通用 motive 推断。
+这里 `mark-word` 是文件中已定义的部分应用。List 模式若看不见 `List ...` 形状，可给 scrutinee 写 `ann`。多个局部 match-define 的后续层可能还需普通 `: Result` 和可见 List 类型。跨 λ 组的可见类型使用已展开且保持绑定身份的类型；若无法辨认 List 形状，请显式标注。空模式沿用检查具体值的历史规则。当前不承诺通用 motive 推断；底层 split 保留显式 motive。
 
 ## 4. 相等证明：refl 不会替你猜定理
 

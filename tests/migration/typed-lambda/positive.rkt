@@ -86,3 +86,7 @@
 ; Scrutinee name shadowing also requires the *inner* visible type.
 (define ((inner-list [p : (List Word)]) [p : (List Null)]) : Null
   (match p [(list x) x]))
+
+; The compiled outer List shape retains outer A under a later shadow.
+(define ((keep-scoped-list [A : U] [p : (List A)] [f : (-> A Word)]) [A : U]) : Word
+  (match p [(list x) (f x)]))

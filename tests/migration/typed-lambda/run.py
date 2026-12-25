@@ -43,7 +43,7 @@ negatives = {
     "nested-head-duplicate.rkt": "invalid or duplicate mathematical binders",
     "nested-head-forward.rkt": "unbound mathematical name",
     "nested-head-untyped.rkt": "bad definition header",
-    "list-shadow.rkt": "List pattern needs visible List type",
+    "list-shadow.rkt": "type mismatch",
 
 }
 with tempfile.TemporaryDirectory(prefix="prepie-typed-lambda-") as td:
