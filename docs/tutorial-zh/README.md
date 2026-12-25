@@ -89,22 +89,29 @@ python3 docs/tutorial-zh/run.py --recheck
 
 完整文件：[02-products.rkt](examples/02-products.rkt)。
 
-`(Pair A B)` 是非依赖二元积，`Pairof` 是别名。构造的基本能力由期待类型驱动的 `pack` 提供，用 `car` / `cdr` 投影：
+`(Pair A B)` 是非依赖二元积，`Pairof` 是别名。普通积的构造与两种投影都是显式类型参数的一等函数：
 
 ```racket
-(define (second [p : (Pair Word Word)]) : Word (cdr p))
+(define (second [p : (Pair Word Word)]) : Word (cdr Word Word p))
 (define (first [x : Word]) : Word
-  (car (ann (pack x null) (Pair Word Null))))
+  (car Word Null (pack x null)))
+
+(define (duplicate [A : U] [a : A]) : (Pair A A)
+  (cons A a A a))
 ```
 
-为什么需要 `ann`？`pack` 的两个值不能唯一确定任意依赖族。在函数结果已有明确 Σ 类型时无需重复标注。新的 `cons` 则是普通透明函数，显式接受小类型、元素、类型族和尾值：
+`pack` 在期待 Σ 类型下检查两个分量；这里 car 已提供 Pair 的类型，故无需额外 ann。
+在没有期待类型时，pack 不能自己推断任意依赖族。依赖小积使用更一般的星号版本：
 
 ```racket
-(define (duplicate [A : U] [a : A]) : (Pair A A)
-  (cons A a (λ ([_ : A]) : U A) a))
+(define (with-proof [A : U] [a : A]) : (Σ ([x : A]) (= A x x))
+  (cons* A a (λ (x) (= A x x)) (refl A a)))
 ```
 
-`cons` 可以部分应用、重命名或作为普通参数。大 Σ 不能强行通过小族 `A : U, F : A → U` 构造，使用 `pack` 或以下 list*。旧 `(cons a b)` 须改成 `(pack a b)`，不再保留旧解释。
+`car* A F p` 返回 A，`cdr* A F p` 返回 `(F (car* A F p))`。
+六种函数都是普通透明函数，能部分应用、重命名或作为参数。普通版本由常值类型族派生。
+大 Σ 不在 U 中，不能通过这些小类型函数量化所有大类型；使用 pack/split 或记录访问器。
+旧二值 cons、旧一参投影与旧依赖族 cons 写法不再兼容。
 
 这里的 List 是定长异构积，`List*` 为显式尾类型形式：
 
@@ -136,7 +143,7 @@ python3 docs/tutorial-zh/run.py --recheck
 
 完整文件：[03-records.rkt](examples/03-records.rkt)。
 
-依赖对不是普通 Pair 的别名：`(Σ ([A : U]) A)` 的第二个字段必须具有第一个字段所给出的类型。`(car p)` 是类型，`(cdr p)` 是该类型的值。多个依赖字段可以自然排成以 Null 结尾的 telescope。
+依赖对不是普通 Pair 的别名：`(Σ ([A : U]) A)` 的第二个字段必须具有第一个字段所给出的类型。第一分量是类型，第二分量是该类型的值。这个 Σ 本身是大类型，使用显式 split 或类型专用普通函数（见完整程序中的 bundle-carrier 和 choose）。多个依赖字段可以自然排成以 Null 结尾的 telescope。
 
 下面是一份**完整可直接运行**的小记录程序（与文件中的相关定义一致）：
 
@@ -269,7 +276,9 @@ Racket 的 `require/provide` 管理原生绑定；`imports` 指明允许进入�
 
 | 冻结旧教程 | 本教程 |
 | --- | --- |
-| 旧 `(cons a b)` / `pack` | `(pack a b)`；新的 cons 为一等小类型族构造函数 |
+| 旧 `(cons a b)` / `pack` | 期待类型下 `(pack a b)`；普通积也可用 `(cons A a B b)` |
+| 旧依赖族 `(cons A a F b)` | `(cons* A a F b)` |
+| 旧 `(car p)/(cdr p)` | 小积显式传入 A/B 或 A/F；大 Σ 使用 split 或记录访问器 |
 | 旧 `(list a b)` 表达式 | `(list A a B b)` 或明确期待类型下 `(pack a (pack b null))`；模式不变 |
 | `Id` | 首选 `=`（同数学形成规则） |
 | `(record Typed ...)` 与 `(Record Typed)` | `(record typed ... #:type-name Typed)` 与类型位置 Typed |
