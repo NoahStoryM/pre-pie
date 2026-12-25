@@ -1,3 +1,3 @@
 #lang pre-pie
-(: bad U)
-(define bad U)
+(: bad Type0)
+(define bad Type0)

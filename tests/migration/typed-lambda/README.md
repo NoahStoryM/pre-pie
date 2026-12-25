@@ -8,8 +8,8 @@ elaborator, independent verifier and normalization are unchanged.
 For a telescope of explicitly annotated binders and an explicit result,
 typed lambda lowers to the original source ascription:
 
-    (λ ([A : U] [x : A]) : A x)
-    = syntax for (ann (λ (A x) x) (Π ([A : U] [x : A]) A))
+    (λ ([A : Type0] [x : A]) : A x)
+    = syntax for (ann (λ (A x) x) (Π ([A : Type0] [x : A]) A))
 
 The Pi domain types see preceding binders only; the result and lambda body
 see the whole telescope. Independent fresh scoped identities preserve these
@@ -30,9 +30,9 @@ be checked, not selected by the adapter.
 An explicitly typed nested function head preserves each parameter group
 (syntactic recursion in the header, not a recursive function definition):
 
-    (define ((id [A : U]) [x : A]) : A x)
+    (define ((id [A : Type0]) [x : A]) : A x)
     = (define id (ann (λ (A) (λ (x) x))
-                     (Π ([A : U]) (Π ([x : A]) A))))
+                     (Π ([A : Type0]) (Π ([x : A]) A))))
 
 The parser collects groups from the innermost named head outward,
 then builds nested Pi and lambda; it never flattens distinct groups.

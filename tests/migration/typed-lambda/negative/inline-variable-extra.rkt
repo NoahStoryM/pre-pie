@@ -1,2 +1,2 @@
 #lang pre-pie
-(define invalid : U Word Word)
+(define invalid : Type0 Word Word)

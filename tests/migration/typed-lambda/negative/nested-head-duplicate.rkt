@@ -1,2 +1,2 @@
 #lang pre-pie
-(define ((invalid [A : U]) [x : A] [x : A]) : A x)
+(define ((invalid [A : Type0]) [x : A] [x : A]) : A x)

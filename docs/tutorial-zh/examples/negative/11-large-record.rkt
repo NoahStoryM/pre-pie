@@ -1,4 +1,4 @@
 #lang pre-pie
-(record marked ([A : U] [x : A]) #:type-name Marked)
-(: bad U)
+(record marked ([A : Type0] [x : A]) #:type-name Marked)
+(: bad Type0)
 (define bad Marked)

@@ -18,7 +18,7 @@ negatives = {
     "duplicate.rkt": "invalid or duplicate mathematical binders",
     "forward-domain.rkt": "unbound mathematical name",
     "inner-annotation.rkt": "type mismatch",
-    "large-type.rkt": "large type is not an inhabitant of U",
+    "large-type.rkt": "large type is not an inhabitant of Type0",
     "macro-top.rkt": "expected record or annotated definition",
     "malformed.rkt": "expected [name : type]",
     "malformed-ann-lambda.rkt": "invalid or duplicate mathematical binders",

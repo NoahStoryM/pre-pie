@@ -1,8 +1,8 @@
 #lang pre-pie
 ; One-object category of endomorphisms of two abstract words.
-(: E U)
+(: E Type0)
 (define E (Pair Word Word))
-(: EArr U)
+(: EArr Type0)
 (define EArr (-> E E))
 (: flipE EArr)
 (define (flipE p) (pack (cdr Word Word p) (car Word Word p)))
@@ -10,7 +10,7 @@
 (define (dupE p) (pack (car Word Word p) (car Word Word p)))
 (: composeE (-> EArr EArr EArr))
 (define (composeE g f x) (g (f x)))
-(: PointEq (-> EArr EArr U))
+(: PointEq (-> EArr EArr Type0))
 (define (PointEq f g) (Pi ([p : E]) (Id E (f p) (g p))))
 
 (record end-category
@@ -27,7 +27,7 @@
 (: opposite-nontrivial (Pi ([x : Word] [y : Word])
   (Id E ((opposite-compose flipE dupE) (pack x y)) (pack y y))))
 (define (opposite-nontrivial x y) (refl E (pack y y)))
-(: DoubleArr U)
+(: DoubleArr Type0)
 (define DoubleArr (Pair EArr EArr))
 (: product-compose (-> DoubleArr DoubleArr DoubleArr))
 (define (product-compose g f)
@@ -109,7 +109,7 @@
   (-> (Id E x y) (Id E y z) (Id E x z))))
 (define (transE x y z p q) (J q (w r (Id E x w)) p))
 (record end-setoid
-  ([eq : (-> EArr EArr U)]
+  ([eq : (-> EArr EArr Type0)]
    [reflexive : (Pi ([f : EArr]) (eq f f))]
    [symmetric : (Pi ([f : EArr] [g : EArr]) (-> (eq f g) (eq g f)))]
    [transitive : (Pi ([f : EArr] [g : EArr] [h : EArr])

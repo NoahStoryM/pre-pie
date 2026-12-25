@@ -1,3 +1,3 @@
 #lang pre-pie
-(define require : U Word)
+(define require : Type0 Word)
 (require "route-host.rkt")

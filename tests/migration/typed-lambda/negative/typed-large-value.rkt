@@ -1,3 +1,3 @@
 #lang pre-pie
-(: invalid U)
-(define invalid (λ ([A : U] [x : A]) : A x))
+(: invalid Type0)
+(define invalid (λ ([A : Type0] [x : A]) : A x))

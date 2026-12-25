@@ -3,7 +3,7 @@
 
 ; Reuses the exact transparent Null/null from Base. The motive is small;
 ; a large motive can be written directly with split and J.
-(define (unit-elim [C : (-> Null U)] [k : (C null)] [p : Null])
+(define (unit-elim [C : (-> Null Type0)] [k : (C null)] [p : Null])
   : (C p)
   (split p (z (C z))
     ((x e) (J e (y q (C (pack y q))) k))))

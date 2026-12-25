@@ -1,3 +1,3 @@
 #lang pre-pie
-(: bad (= U Word Word))
-(define bad (refl U Word))
+(: bad (= Type0 Word Word))
+(define bad (refl Type0 Word))

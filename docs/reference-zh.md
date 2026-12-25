@@ -36,15 +36,15 @@ python3 docs/tutorial-zh/run.py --recheck
 
 旧 `.pp` 文件依然使用 `racket main.rkt examples/four.pp`。它是另一个
 保留的源入口，直接打印类型和正规形，不等同于新用户语言。
-特别是旧原生 refl 检查式语法与新用户 `refl` 函数不能混用。
+特别是旧原生 refl 检查式语法与新用户 `refl` 函数不能混用；旧 raw 入口及内部 checked Core 仍使用 U，不使用表层 Type0。
 
 ## 2. 声明、类型和函数
 
-以下表中 A、B 表示类型，e 表示项；不是固定关键字。
+以下表中 A、B 表示类型，e 表示项；不是固定关键字。表层宇宙名称为 `Type0`；它按数学语法的词法绑定产生旧核心原子 `U`。不保留公开 `U` 或 `Type` 别名，程序员可自行将 U 声明为普通数学名称。没有 Type1、Level 或宇宙多态；`Type0 : Type0` 仍不成立。
 
 | 语法 | 含义 |
 |---|---|
-| `U` | 小类型的类型；本身是大类型，无项的综合规则，**不是** U 的元素 |
+| `Type0` | 小类型的类型；本身是大类型，无项的综合规则，**不是** Type0 的元素 |
 | `Word` | 唯一内建抽象小原子类型；无内建字面量或算术 |
 | `(: name T)` 后接 `(define name e)` | 非递归透明定义，必须相邻 |
 | `(: f T)` 后接 `(define (f x ...) e)` | 函数形式定义，降为 λ |
@@ -61,26 +61,26 @@ python3 docs/tutorial-zh/run.py --recheck
 | `(f a b ...)` | 左结合的一元应用；允许部分应用 |
 
 默认项按声明顺序可见，不能前向引用或递归引用。绑定具有词法作用域；
-内层变量、合法原生导入和顶层数学定义可以遮蔽普通外围名称及 U、Word、Pi、lambda、Null/null/refl/List 等数学绑定；卫生宏仍引用定义处的真实绑定，可用显式前缀访问被遮蔽的数学语法。顶层若使用与声明语法同名的数学定义，请通过不同的词法别名书写声明。实际 `:` 分隔符（含其词法别名）暂不作为数学局部绑定，实际原生模块指令 require/provide/define-syntax/define-syntax-rule 暂不允许被数学声明遮蔽；这两个例外是当前表层语法/分流策略，不是数学规则。`_`、私有 `#%refl` 与已移除的 `imports` 名称仍由表层作专门诊断。
+内层变量、合法原生导入和顶层数学定义可以遮蔽普通外围名称及 Type0、Word、Pi、lambda、Null/null/refl/List 等数学绑定；卫生宏仍引用定义处的真实绑定，可用显式前缀访问被遮蔽的数学语法。顶层若使用与声明语法同名的数学定义，请通过不同的词法别名书写声明。实际 `:` 分隔符（含其词法别名）暂不作为数学局部绑定，实际原生模块指令 require/provide/define-syntax/define-syntax-rule 暂不允许被数学声明遮蔽；这两个例外是当前表层语法/分流策略，不是数学规则。`_`、私有 `#%refl` 与已移除的 `imports` 名称仍由表层作专门诊断。
 同一 λ、Π 或 Σ 绑定组禁止普通同名绑定；`_` 可重复，每次独立占一个位置但没有可引用的名字。在数学表达式中写 `_`（含后续参数类型、结果类型或正文）一律定位到引用处拒绝。List 构造的重复前缀规则独立，见下文。无显式标注的匿名 λ 不凭自身综合类型，常用
 ann 补足应用的函数头类型。没有一般类型推断或隐式参数搜索。内联变量标注、直接可见的 RHS 显式 ann 或带类型 λ 可建立顶层定义，原类型与正文均通过原始源检查。已有独立签名时保留 RHS 标注并检查两个断言；不要同时重复独立签名与内联具名/变量签名。宏展开后才出现的显式标注不能自动建立顶层定义，可先写独立签名。嵌套函数头目前只支持显式带类型的组（语法递归，不是递归函数定义）；内层头的参数组先进入作用域，外层组的参数类型可引用之前组及本组前序字段。不同组可以词法遮蔽同名绑定，同组仍禁止重复；空组折叠，不展平成一组以改变遮蔽。
 
 ```racket
 #lang pre-pie
-(: id (Pi ([A : U] [x : A]) A))
+(: id (Pi ([A : Type0] [x : A]) A))
 (define (id A x) x)
 
-(define same-id (λ ([A : U] [x : A]) : A x))
-(define ((id-curried [A : U]) [x : A]) : A x)
-(define id-ascribed : (Π ([A : U] [x : A]) A) (λ (A x) x))
+(define same-id (λ ([A : Type0] [x : A]) : A x))
+(define ((id-curried [A : Type0]) [x : A]) : A x)
+(define id-ascribed : (Π ([A : Type0] [x : A]) A) (λ (A x) x))
 (define word-id (ann (id Word) (-> Word Word)))
 
 (define (law [x : Word]) : (= Word (word-id x) (same-id Word x))
   (refl Word x))
 
-(define (Diagonal [A : U]) : U (Pair A A))
-(define (Twice [F : (-> U U)] [A : U]) : U (F (F A)))
-(: Four U)
+(define (Diagonal [A : Type0]) : Type0 (Pair A A))
+(define (Twice [F : (-> Type0 Type0)] [A : Type0]) : Type0 (F (F A)))
+(: Four Type0)
 (define Four (Twice Diagonal Word))
 ```
 
@@ -98,8 +98,8 @@ Base 的**零元柯里化**是语法空折叠，不是运行期调用或者 thun
 箭头必须有结果，`(->)` 拒绝。旧 raw 入口的省略规则不从此表类推。
 
 大小由形成规则决定。小类型例如 Word、`(→ Word Word)` 可以作为
-U 的项；`(Π ([A : U]) A)` 和 `(→ U U)` 是合法大类型，能作为
-显式函数签名和参数类型，但不能当成 U 的元素，也没有对所有大类型
+Type0 的项；`(Π ([A : Type0]) A)` 和 `(→ Type0 Type0)` 是合法大类型，能作为
+显式函数签名和参数类型，但不能当成 Type0 的元素，也没有对所有大类型
 量化的对象宇宙。
 
 ## 3. 积、依赖对、Null 与定长异构 List
@@ -127,19 +127,19 @@ U 的项；`(Π ([A : U]) A)` 和 `(→ U U)` 是合法大类型，能作为
 六个透明一等函数（均显式接受类型参数）的类型：
 
 ```racket
-(: cons (Π ([A : U] [a : A] [B : U] [b : B]) (Pair A B)))
-(: car (Π ([A : U] [B : U] [p : (Pair A B)]) A))
-(: cdr (Π ([A : U] [B : U] [p : (Pair A B)]) B))
-(: cons* (Π ([A : U] [a : A] [F : (→ A U)] [b : (F a)])
+(: cons (Π ([A : Type0] [a : A] [B : Type0] [b : B]) (Pair A B)))
+(: car (Π ([A : Type0] [B : Type0] [p : (Pair A B)]) A))
+(: cdr (Π ([A : Type0] [B : Type0] [p : (Pair A B)]) B))
+(: cons* (Π ([A : Type0] [a : A] [F : (→ A Type0)] [b : (F a)])
              (Σ ([x : A]) (F x))))
-(: car* (Π ([A : U] [F : (→ A U)] [p : (Σ ([x : A]) (F x))]) A))
-(: cdr* (Π ([A : U] [F : (→ A U)] [p : (Σ ([x : A]) (F x))])
+(: car* (Π ([A : Type0] [F : (→ A Type0)] [p : (Σ ([x : A]) (F x))]) A))
+(: cdr* (Π ([A : Type0] [F : (→ A Type0)] [p : (Σ ([x : A]) (F x))])
             (F (car* A F p))))
 ```
 
 `cons*` 使用 pack；`car*/cdr*` 通过 split 派生；普通三式使用常值类型族。
 六者皆可部分应用、高阶传递、重命名与重导出。不推测任意类型族。
-大 Σ、U 值的包装使用明确期待类型的 pack 或 list*；大 Σ 的消去使用 split、
+大 Σ、Type0 值的包装使用明确期待类型的 pack 或 list*；大 Σ 的消去使用 split、
 记录访问器或类型专用普通函数。不存在对所有大类型量化的宇宙。
 不保留旧单参 `(car p)/(cdr p)` 或旧依赖族 cons 写法；`(car A)` 是普通部分应用。
 
@@ -160,15 +160,15 @@ null 为恒等函数和 refl 证据组成的依赖对。任意 Null 项 u 可由
 
 ```racket
 #lang pre-pie
-(define (carrier [p : (Σ ([A : U]) A)]) : U
-  (split p (z U) ((A x) A)))
-(define (select [p : (Σ ([A : U]) A)]) : (carrier p)
+(define (carrier [p : (Σ ([A : Type0]) A)]) : Type0
+  (split p (z Type0) ((A x) A)))
+(define (select [p : (Σ ([A : Type0]) A)]) : (carrier p)
   (split p (z (carrier z)) ((A x) x)))
 
 (define (first [a : Word] [b : Word]) : Word
   (car Word Word (pack a b)))
 
-(define (make-pair [A : U] [B : U] [a : A] [b : B]) : (Pair A B)
+(define (make-pair [A : Type0] [B : Type0] [a : A] [b : B]) : (Pair A B)
   (cons A a B b))
 
 (define (swap [p : (List Word (-> Word Word))])
@@ -178,7 +178,7 @@ null 为恒等函数和 refl 证据组成的依赖对。任意 Null 项 u 可由
 ```
 
 `make-pair` 是普通小积构造；等价于 `(cons* A a (λ (_) B) b)`。`list*` 也能表达大依赖对，例如
-`(list* U A A a)` 对应 `(Σ ([T : U]) T)`；其最后一组的类型 A 依赖前一组绑定。
+`(list* Type0 A A a)` 对应 `(Σ ([T : Type0]) T)`；其最后一组的类型 A 依赖前一组绑定。
 通用 typeof、任意表达式的类型自动抽取仍未实现。
 更多大小类型、部分应用和重复前缀的现行可运行正例可见
 [构造验收模块](../tests/migration/constructions/positive.rkt)。
@@ -194,19 +194,19 @@ null 为恒等函数和 refl 证据组成的依赖对。任意 Null 项 u 可由
 
 定义相等由正规化比较决定；命题相等是 Id 类型中的值，不会使端点
 自动定义相等。公开 refl 的类型是
-`(Π ([A : U] [x : A]) (= A x x))`，可用于端点定义相等的目标。
-大 Id 如 `(= U Word Word)` 合法形成，但 `(refl U Word)` 不成立；
+`(Π ([A : Type0] [x : A]) (= A x x))`，可用于端点定义相等的目标。
+大 Id 如 `(= Type0 Word Word)` 合法形成，但 `(refl Type0 Word)` 不成立；
 对已有大 Id 证据可用 J 消去，且允许合法大 motive。
 J 的 y、q 只绑定在 C 中，k 在原上下文中检查；对实际反身证据才
 有 β 化简，中立或不透明证明可能阻塞归约。
 
 ```racket
 #lang pre-pie
-(define (sym [A : U] [a : A] [b : A] [p : (= A a b)])
+(define (sym [A : Type0] [a : A] [b : A] [p : (= A a b)])
   : (= A b a)
   (J p (y q (= A y a)) (refl A a)))
 
-(define (universe-transport [X : U] [p : (= U Word X)] [x : Word])
+(define (universe-transport [X : Type0] [p : (= Type0 Word X)] [x : Word])
   : X (J p (Y q Y) x))
 ```
 
@@ -218,7 +218,7 @@ J 的 y、q 只绑定在 C 中，k 在原上下文中检查；对实际反身证
 ```racket
 #lang pre-pie
 (record marked
-  ([A : U] [x : A] [proof : (= A x x)])
+  ([A : Type0] [x : A] [proof : (= A x x)])
   #:type-name Marked)
 
 (define (certificate [p : Marked])
@@ -239,10 +239,10 @@ J 的 y、q 只绑定在 C 中，k 在原上下文中检查；对实际反身证
 - 构造器名 marked 与类型名 Marked 必须明确、不同，同一命名空间，
   自动产生普通透明访问器 marked-A、marked-x、marked-proof。
   非空构造与访问器可作为一等函数和部分应用；零字段构造是 Null 的值。
-- 结构类型是 `(Σ ([A : U] [x : A] [proof : (= A x x)]) Null)`。
+- 结构类型是 `(Σ ([A : Type0] [x : A] [proof : (= A x x)]) Null)`。
   后续字段类型引用前面字段，0/1/n 字段共享同一 Null-tail 原理。
 - 字段标签和结构 schema 不赋予名义身份：按对应绑定、顺序和类型
-  定义相等判断结构可转换性，不按标签判断。Marked 是大类型，不是 U
+  定义相等判断结构可转换性，不按标签判断。Marked 是大类型，不是 Type0
   的居民。schema 是本模块语法抽象，可导出普通构造/访问器，
   但不能直接导出 schema 本身。名义 Struct 留待研究。
 
@@ -294,7 +294,7 @@ begin、局部定义块或递归。细节见[教程](tutorial-zh/README.md)。
   默认 require 后，数学位置按词法绑定自动识别数学定义，不必重复登记；
   for-syntax 保留 Racket 相位语义。
 - define-syntax-rule、define-syntax 与表达式位置的卫生 transformer 结果进入数学检查。
-  数学 U、Word、Π、Σ、λ、: 等是原生卫生语法绑定（不是按拼写识别的宿主标识符）；
+  数学 Type0、Word、Π、Σ、λ、: 等是原生卫生语法绑定（不是按拼写识别的宿主标识符）；
   Racket 宿主宏可用 (require (prefix-in pp: pre-pie/base)) 并在模板使用 pp:lambda、pp:Word、pp:: 等。
   直接使用 Racket 的 lambda 不会被当作数学语法。局部绑定或导入可以遮蔽数学名，
   可用显式前缀访问原数学绑定；局部绑定不占用 intrinsic : 分隔符的词法身份。
@@ -337,7 +337,7 @@ ctp [具体非平凡单对象范畴](tutorial-zh/examples/ctp/endomorphisms.rkt)
 
 | 基础构造 | 核心规则 |
 |---|---|
-| U、Word | U 在元层 large 形成；Word : U |
+| 表层 Type0（核心 U）、Word | 核心 U 在元层 large 形成；Word : U |
 | 局部变量、已检查全局常量 | 依据有序上下文与绑定身份 |
 | Pi、lambda、一元 application | 依赖函数形成、引入、消去及 λ β |
 | Sigma、pack、split | 依赖对形成、引入、消去及 split β |
@@ -362,7 +362,7 @@ List*/List、list*/list、Record、match、具名/匿名显式 λ、嵌套显式
 |---|---|
 | 已实现 | 一宇宙带外部大小判断的 Π、Σ、Id；透明与不透明非递归定义；上述派生语法、数学库；真实源检查、可选独立重检 |
 | 有限支持 | 源语法的局部标注/综合；卫生宏及原生模块绑定；有限依赖记录和不可失败匹配；局部 schema；固定预算正规化 |
-| 有明确反例 | U : U；裸 pack 综合；用 refl 证明任意相等；揭开 opaque；把 Null 或积的同构当作判断 η；未给 #:type-name；错误 List 尾端 |
+| 有明确反例 | Type0 : Type0；裸 pack 综合；用 refl 证明任意相等；揭开 opaque；把 Null 或积的同构当作判断 η；未给 #:type-name；错误 List 尾端 |
 | 未实现/研究 | 普遍 typeof、无显式标注的顶层定义、透明局部 let 与直接应用特化、一般 motive 推断、名义 Struct、通用模块签名、宇宙层级、命题截断、Refine/Coarsen、一般隐式转换、任意长度归纳 List、一般递归、线性资源与 PreRacket/Storage、运行期后端 |
 
 错误例子见[20 个实际负例](tutorial-zh/examples/negative/)。

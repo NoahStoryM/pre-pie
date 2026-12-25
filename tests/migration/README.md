@@ -60,3 +60,20 @@ opaque identities, explicit ann as constant family, shadowing of native
 match/lambda/ann names, actual prefixed colon/List/Pi/lambda/match aliases,
 zero-stage matching, and the nested return-type macro-once case with
 renamed native syntax. It verifies both source modes and exact scoped output.
+
+### Public universe name Type0
+
+The Base lexical keyword Type0 lowers to the unchanged stock core atom U.
+The type0 suite covers actual lexical aliases, ordinary mathematical names U
+and Type, token shadowing, phase separation, host templates and values,
+unbound old/default names, and the unchanged small/large boundary. Checked
+source traces and all raw kernel fixtures continue to use U. Only Base
+presentation of the appropriate source-check diagnostics uses Type0; raw CLI
+and independent internal representations remain unchanged.
+
+Historical surface migration uses the reviewed exact lines in
+type0_history.py: the old universe positions are adapted only in disposable
+legacy-source copies, and maintained shared reference fixtures receive
+the inverse spelling change in a separate temporary copy for the original
+language. This does not reinterpret an arbitrary host or user identifier U
+as a mathematical universe and does not alter the pinned original files.
