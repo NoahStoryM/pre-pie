@@ -55,3 +55,21 @@
  (split p (z (lfirst-split z)) ((T v) v)))
 (define (lfirst-tail-split [p : (Pair Word U)]) : Word (split p (z Word) ((x T) x)))
 (define (lsecond-tail-split [p : (Pair Word U)]) : U (split p (z U) ((x T) T)))
+;; Open neutral terms: explicit Split and the composed library functions
+;; agree definitionally without relying on constructor beta or eta.
+(define (neutral-car [A : U] [B : U] [p : (Pair A B)])
+ : (= A (car A B p) (split p (z A) ((a b) a)))
+ (refl A (car A B p)))
+(define (neutral-cdr [A : U] [B : U] [p : (Pair A B)])
+ : (= B (cdr A B p) (split p (z B) ((a b) b)))
+ (refl B (cdr A B p)))
+(define (neutral-car* [A : U] [F : (-> A U)] [p : (Σ ([x : A]) (F x))])
+ : (= A (car* A F p) (split p (z A) ((a b) a)))
+ (refl A (car* A F p)))
+(define (neutral-cdr* [A : U] [F : (-> A U)] [p : (Σ ([x : A]) (F x))])
+ : (= (F (car* A F p)) (cdr* A F p)
+      (split p (z (F (split z (q A) ((a b) a)))) ((a b) b)))
+ (refl (F (car* A F p)) (cdr* A F p)))
+(define (star-shadow [cons* : (-> Word Word)] [car* : (-> Word Word)]
+                     [cdr* : (-> Word Word)] [a : Word]) : Word
+  (cons* (car* (cdr* a))))
