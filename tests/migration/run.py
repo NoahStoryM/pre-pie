@@ -261,6 +261,10 @@ with tempfile.TemporaryDirectory(prefix="pre-pie-migration-") as temp:
             env=formal_env,required=("PASS module bindings:",),timeout=600)
         run("typed-lambda-orthogonality", ["python3",HERE/"typed-lambda/run.py"],
             env=formal_env,required=("PASS typed lambda:",),timeout=600)
+        run("record-schema-cross-module-research",
+            ["python3",ROOT/"research/experiments/record-schema-cross-module/run.py",
+             "--racket",racket,"--output",out/"record-schema-research","--jobs","2"],
+            env=formal_env,required=("PASS Record schema",),timeout=900)
         # Both modern fixtures and negative examples are now written with
         # Type0. The old reference language must see its original U tokens,
         # never the candidate spelling. Reverse only audited lines in copies.
