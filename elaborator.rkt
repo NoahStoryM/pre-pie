@@ -1,6 +1,8 @@
 #lang racket/base
 (require racket/match
          (prefix-in old: "private/check.rkt")
+         (prefix-in local: "private/local-check.rkt")
+         (prefix-in local-ev: "private/local-evidence-source.rkt")
          (only-in "private/normalize.rkt" [call-with-budget n:call-with-budget])
          (prefix-in ev: "private/evidence-source.rkt")
          (prefix-in se: "private/scoped-evidence.rkt")
@@ -18,7 +20,12 @@
 ;; A source-checked handle contains the exact syntax-object sequence accepted
 ;; by the frozen checker and its immutable ordered identity snapshot.
 ;; Neither handle constructor nor signature/entries are public.
-(struct source-checked (forms entries))
+(struct source-checked (forms entries local?))
+;; Only the new source form takes the isolated elaboration path.
+;; Old raw source and every old declaration path still use the frozen engine.
+(define (contains-local? s)
+  (or (eq? (syntax-e s) '#%local-definitions)
+      (let ([xs (syntax->list s)]) (and xs (ormap contains-local? xs)))))
 (struct exn:fail:verification exn:fail (stage source) #:transparent)
 (define (disagree stage stx msg)
   (raise (exn:fail:verification (format "pre-pie verification (~a): ~a" stage msg)
@@ -31,10 +38,12 @@
   ;; Copy the list spine, retain the original scoped syntax objects. Base
   ;; supplies the already resolved ordinary declaration closure just once.
   (define snapshot (for/list ([f forms]) f))
+  (define local? (ormap contains-local? snapshot))
   (define-values (sig names)
-    (n:call-with-budget budget (lambda () (old:elaborate snapshot))))
+    (n:call-with-budget budget (lambda () ((if local? local:elaborate old:elaborate) snapshot))))
   (source-checked snapshot
-    (for/list ([name names]) (old:lookup-declaration sig name))))
+    (for/list ([name names]) ((if local? local:lookup-declaration old:lookup-declaration) sig name))
+    local?))
 (define (source-checked-declarations checked)
   (map old:binding-name (source-checked-entries checked)))
 
@@ -87,7 +96,12 @@
   (when (ormap (lambda (b) (not (old:binding-transparent? b))) entries)
     (n:call-with-budget budget
       (lambda ()
-        (define-values (empty names) (old:elaborate '()))
+        (define local? (source-checked-local? checked))
+        (define elaborate (if local? local:elaborate old:elaborate))
+        (define check-closed (if local? local:check-closed old:check-closed))
+        (define add-declaration (if local? local:add-declaration old:add-declaration))
+        (define lookup (if local? local:lookup-declaration old:lookup-declaration))
+        (define-values (empty names) (elaborate '()))
         (define ids (make-hasheq))
         (let loop ([fs forms] [ds precise] [os empty])
           (unless (null? ds)
@@ -102,13 +116,13 @@
                     (quasisyntax/loc definition
                       (lambda (#,@(cdr (syntax->list lhs))) #,rhs))
                     rhs))
-              (define-values (old-t old-a) (old:check-closed body type os))
+              (define-values (old-t old-a) (check-closed body type os))
               (same! (rename-core old-a ids) (se:erase-evidence (Decl-type d))
                      'opaque-type annotation)
               (same! (rename-core old-t ids) (se:erase-evidence (Decl-body d))
                      'opaque-body definition))
-            (define-values (next name) (old:add-declaration os annotation definition))
-            (hash-set! ids (old:binding-id (old:lookup-declaration next name)) (Decl-id d))
+            (define-values (next name) (add-declaration os annotation definition))
+            (hash-set! ids (old:binding-id (lookup next name)) (Decl-id d))
             (loop (cddr fs) (cdr ds) next)))))))
 (define (verify-source checked
                        #:producer-budget [producer-budget 1000000]
@@ -125,7 +139,7 @@
                      (lambda (e) (disagree 'producer (ev:exn:fail:pre-pie-source e)
                                            (exn-message e)))])
       (se:call-with-evidence-budget producer-budget
-        (lambda () (ev:elaborate/evidence (source-checked-forms checked))))))
+        (lambda () ((if (source-checked-local? checked) local-ev:elaborate/evidence ev:elaborate/evidence) (source-checked-forms checked))))))
   (define precise (precise-declarations raw))
   (define verified (verify-signature precise #:budget verification-budget))
   ;; Independent output checking plus exact finite-input correspondence.

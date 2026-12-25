@@ -1,0 +1,53 @@
+#lang pre-pie
+(require (for-syntax racket/base))
+(define-syntax (once stx)
+  (syntax-case stx ()
+    [(_ expr) (begin (displayln "LOCAL_RHS_ONCE") #'expr)]))
+(define-syntax-rule (hold v) (let ([x : Word v]) x))
+(define-syntax-rule (local-id v) (let ([u v]) u))
+(define-syntax-rule (alias v) v)
+(define-syntax-rule (keep-out x value) (let ([u value]) x))
+(define (once-use [w : Word]) : (= Word w w)
+  (let ([q (once w)])
+    (refl Word q)))
+(define (once-unused [w : Word]) : Word
+  (let ([q (once w)]) w))
+(define (capture-check [u : Word] [v : Word]) : (= Word u u)
+  (refl Word (keep-out u v)))
+(define (capture-body [x : Word] [y : Word]) : (= Word y y)
+  (refl Word (hold y)))
+(define (macro-alias [x : Word]) : (= Word x x)
+  (let ([q (local-id (alias x))]) (refl Word q)))
+(record marked ([A : Type0] [x : A] [proof : (= A x x)]) #:type-name Marked)
+(define (mixed [p : Marked]) : (= (marked-A p) (marked-x p) (marked-x p))
+  (define q : Marked p)
+  (match-define (marked A x proof) q : (= (marked-A q) (marked-x q) (marked-x q)))
+  (define checked : (= A x x) proof)
+  checked)
+(define (list-shape [w : Word]) : Word
+  (let ([p : (List Word Word) (list Word w Word w)])
+    (match-define (list a b) p)
+    (define result a)
+    result))
+;; Local identities survive until list* creates the dependency.
+(define (dep-list [w : Word]) : (Σ ([A : Type0]) A)
+  (let ([T : Type0 Word] [x : Word w])
+    (list* Type0 T T x)))
+(define-syntax (bind-once stx)
+  (syntax-case stx ()
+    [(_ name expr)
+     (begin (displayln "LOCAL_DEFINITION_ONCE") #'(define name expr))]))
+(define (macro-definition [w : Word]) : (= Word w w)
+  (bind-once q w)
+  (refl Word q))
+(define-syntax (domain-once stx)
+  (syntax-case stx ()
+    [(_) (begin (displayln "LOCAL_DOMAIN_ONCE") #'Word)]))
+(define (macro-type [w : Word]) : Word
+  (let ([x : (domain-once) w]) x))
+
+;; A transparent type alias has no syntactic Pi/arrow adapter. The leading
+;; macro must still execute once when the lambda compiler falls back.
+(define Function : Type0 (-> Word Word))
+(define alias-body : Function
+  (λ (w) (bind-once q w) q))

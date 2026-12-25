@@ -25,7 +25,7 @@ NEG={
     "bad-type-star": ('(define bad : Type0 (List*))', 'expected at least the tail type'),
     "non-first-class-list": ('(define bad : Null list)', 'native binding is not a checked mathematical name'),
     "pack-synthesis": ('(define (bad [a : Word]) : Word (split (pack a a) (z Word) ((x y) x)))', 'pack needs a Sigma type'),
-    "legacy-let": ('(define (bad [x : Word]) : Word (let ([y x]) y))', 'unbound mathematical name'),
+    "legacy-letrec": ('(define (bad [x : Word]) : Word (letrec ([y x]) y))', 'unbound mathematical name'),
 }
 with tempfile.TemporaryDirectory(prefix="prepie-constructions-") as td:
     mount=Path(td); (mount/"pre-pie").symlink_to(ROOT,target_is_directory=True)
