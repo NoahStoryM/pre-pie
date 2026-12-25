@@ -107,76 +107,7 @@ with tempfile.TemporaryDirectory(prefix="pre-pie-migration-") as temp:
         text=run(name,[racket,"-e","(require syntax/modresolve) (displayln (resolve-module-path 'pre-pie/lang/reader #f))"],env=env)
         path=Path(text.strip()).resolve()
         if path != expected.resolve(): raise SystemExit(f"wrong collection origin: {path}, expected {expected}")
-    if args.group in ("surface","math","docs"):
-        origin("formal-origin",formal_env,ROOT/"lang/reader.rkt")
-        origin("reference-origin",collect_env(old_collection),old_collection/"pre-pie/lang/reader.rkt")
-    if args.group=="core":
-        for file in ("main.rkt","private/core.rkt","private/check.rkt","private/normalize.rkt",
-                     "tests/core-test.rkt","tests/cli.sh"):
-            expected = subprocess.check_output(["git","-C",str(ref),"show",MASTER+":"+file])
-            if (ROOT/file).read_bytes()!=expected:
-                raise SystemExit("frozen file changed: "+file)
-        run("core-rackunit",[raco,"test",ROOT/"tests/core-test.rkt"],required=("156 tests passed",))
-        run("legacy-cli",["bash","tests/cli.sh"])
-        run("raw-ordinary",[racket,ROOT/"main.rkt",HERE/"fixtures/ordinary.pp"])
-    elif args.group=="evidence":
-        run("ordinary-api",[racket,HERE/"ordinary-api.rkt",HERE/"fixtures/ordinary.pp"],
-            required=("PASS source-only/independent verified distinction",))
-        run("formal-check-boundary",[raco,"test",HERE/"check-boundary.rkt"])
-        run("formal-kernel-reference",[racket,HERE/"kernel-reference.rkt"],required=("TOTAL 46",))
-        run("formal-kernel-independent-reference",[racket,HERE/"kernel-independent-reference.rkt"],required=("INDEPENDENT-TOTAL 30",))
-        run("formal-typed-math",[racket,HERE/"replay-source.rkt","--budget","100000000",
-            exp/"typed-base-math/ordinary.pp",exp/"typed-base-math/ctp-finite.pp"],required=("35 declarations","30 declarations"))
-        # Identical raw source is independently checked by the two frozen research verifiers.
-        independent_replay("ordinary-reference",HERE/"fixtures/ordinary.pp")
-        for file in ("check.rkt","independent-check.rkt"):
-            run("historical-"+file,[racket,exp/"checked-core"/file],cwd=ref)
-        for directory in ("evidence","sharing"):
-            run("historical-"+directory,["sh",exp/"checked-core"/directory/"run-regression.sh"],cwd=ref)
-    elif args.group=="surface":
-        run("base-construction-migration", ["python3",HERE/"constructions/run.py"],
-            env=formal_env,required=("PASS Base construction:",),timeout=600)
-        run("typed-lambda-orthogonality", ["python3",HERE/"typed-lambda/run.py"],
-            env=formal_env,required=("PASS typed lambda:",),timeout=600)
-        for file in ("same-source.rkt","client.rkt"):
-            label=Path(file).stem
-            src=HERE/"fixtures"/file
-            old=trace(label+"-reference",src,collect_env(old_collection))
-            new=trace(label+"-formal",src,formal_env)
-            audited=trace(label+"-formal-audit",src,formal_env,audit=True)
-            compare(label+"-old-new",old,new)
-            compare(label+"-source-audit",new,audited)
-            independent_replay(label+"-audit",audited)
-        # The public cons is now one ordinary small-family function. Its old
-        # two-value type is still rejected, but by type mismatch instead of
-        # a missing name. Check both distinct diagnostics against actual code.
-        negatives = {"annotation.rkt":"type mismatch",
-                     "large-type.rkt":"large type is not an inhabitant of U",
-                     "ordinary-cons.rkt":"unbound mathematical name","opacity.rkt":"type mismatch",
-                     "private-refl.rkt":"private proof introduction","no-eta.rkt":"type mismatch"}
-        for file,diagnostic in negatives.items():
-            src=HERE/"negative"/file
-            run("ref-negative-"+file,[racket,src],env=collect_env(old_collection),reject=diagnostic,source=src)
-            for audited in (False,True):
-                run("formal-negative-"+("audit-" if audited else "")+file,[racket,src],
-                    env=formal_env | ({"PREPIE_VERIFY_SOURCE":"1"} if audited else {}),
-                    reject=("type mismatch" if file == "ordinary-cons.rkt" else diagnostic),source=src)
-        old_record=HERE/"fixtures/old-record.rkt"
-        run("old-record-original",[racket,old_record],env=collect_env(legacy_collection))
-        run("old-record-formal-documented-delta",[racket,old_record],env=formal_env,
-            reject="#:type-name Type",source=old_record)
-        # Reuse exact history fixture data, not the old adapter's hardcoded
-        # collection resolution. Explicitly select formal collection for
-        # the same positive and negative source files.
-        table={}
-        module=ast.parse((old_collection/"check.py").read_text())
-        for statement in module.body:
-            if isinstance(statement,ast.Assign):
-                for target in statement.targets:
-                    if isinstance(target,ast.Name) and target.id in ("POS","NEG"):
-                        table[target.id]=ast.literal_eval(statement.value)
-        if len(table.get("POS",[]))!=9 or len(table.get("NEG",{}))!=31:
-            raise SystemExit("unexpected pinned fixture manifest")
+    def materialize_history():
         # Keep the pinned history untouched. Materialize a second fixture
         # tree using explicit, counted source migrations, preserving exact
         # old core syntax (pack instead of former cons/list sugar). The old
@@ -211,6 +142,113 @@ with tempfile.TemporaryDirectory(prefix="pre-pie-migration-") as temp:
                     raise SystemExit("unexpected history migration occurrence: " + rel + " " + old_surface)
                 source = source.replace(old_surface, new_surface)
             path.write_text(source)
+        # Second migration preserves the exact old Split core for historical
+        # source comparisons. Use explicit motives, not new named globals.
+        projection_changes = {
+            "basic.rkt": [("(car p)", "(split p (z Word) ((a b) a))", 1)],
+            "lists.rkt": [
+                ("(car p)", "(split p (z Word) ((a b) a))", 2),
+                ("(car q)", "(split q (z Word) ((a b) a))", 2),
+                ("(car (ann (pack x null) (Pair Word Null)))",
+                 "(split (ann (pack x null) (Pair Word Null)) (z Word) ((a b) a))", 1),
+                ("(car xs)", "(split xs (z U) ((a b) a))", 1)],
+            "negative/list-synth.rkt": [
+                ("(car (pack x null))", "(split (pack x null) (z Word) ((a b) a))", 1)],
+            "negative/cons-synth.rkt": [
+                ("(car (pack x null))", "(split (pack x null) (z Word) ((a b) a))", 1)],
+        }
+        e1="(product-compose (product-compose h g) f)"
+        e2="(product-compose h (product-compose g f))"
+        projection_changes["ctp/endomorphisms.rkt"] = [
+            ("(car p)", "(split p (z Word) ((a b) a))", 3),
+            ("(cdr p)", "(split p (z Word) ((a b) b))", 1),
+            *[(f"({op} {v})", f"(split {v} (z EArr) ((a b) {field}))", 1)
+              for v in ("g","f") for op,field in (("car","a"),("cdr","b"))],
+            *[(f"({op} {e})", f"(split {e} (z EArr) ((a b) {field}))", count)
+              for e,count in ((e1,2),(e2,1)) for op,field in (("car","a"),("cdr","b"))],
+        ]
+        for rel, edits in projection_changes.items():
+            path = migrated / rel
+            source = path.read_text()
+            for old_surface, new_surface, count in edits:
+                if source.count(old_surface) != count:
+                    raise SystemExit("unexpected history projection migration occurrence: " + rel + " " + old_surface)
+                source = source.replace(old_surface, new_surface)
+            path.write_text(source)
+        return migrated
+    if args.group in ("surface","math","docs"):
+        origin("formal-origin",formal_env,ROOT/"lang/reader.rkt")
+        origin("reference-origin",collect_env(old_collection),old_collection/"pre-pie/lang/reader.rkt")
+    if args.group=="core":
+        for file in ("main.rkt","private/core.rkt","private/check.rkt","private/normalize.rkt",
+                     "tests/core-test.rkt","tests/cli.sh"):
+            expected = subprocess.check_output(["git","-C",str(ref),"show",MASTER+":"+file])
+            if (ROOT/file).read_bytes()!=expected:
+                raise SystemExit("frozen file changed: "+file)
+        run("core-rackunit",[raco,"test",ROOT/"tests/core-test.rkt"],required=("156 tests passed",))
+        run("legacy-cli",["bash","tests/cli.sh"])
+        run("raw-ordinary",[racket,ROOT/"main.rkt",HERE/"fixtures/ordinary.pp"])
+    elif args.group=="evidence":
+        run("ordinary-api",[racket,HERE/"ordinary-api.rkt",HERE/"fixtures/ordinary.pp"],
+            required=("PASS source-only/independent verified distinction",))
+        run("formal-check-boundary",[raco,"test",HERE/"check-boundary.rkt"])
+        run("formal-kernel-reference",[racket,HERE/"kernel-reference.rkt"],required=("TOTAL 46",))
+        run("formal-kernel-independent-reference",[racket,HERE/"kernel-independent-reference.rkt"],required=("INDEPENDENT-TOTAL 30",))
+        run("formal-typed-math",[racket,HERE/"replay-source.rkt","--budget","100000000",
+            exp/"typed-base-math/ordinary.pp",exp/"typed-base-math/ctp-finite.pp"],required=("35 declarations","30 declarations"))
+        # Identical raw source is independently checked by the two frozen research verifiers.
+        independent_replay("ordinary-reference",HERE/"fixtures/ordinary.pp")
+        for file in ("check.rkt","independent-check.rkt"):
+            run("historical-"+file,[racket,exp/"checked-core"/file],cwd=ref)
+        for directory in ("evidence","sharing"):
+            run("historical-"+directory,["sh",exp/"checked-core"/directory/"run-regression.sh"],cwd=ref)
+    elif args.group=="surface":
+        run("base-construction-migration", ["python3",HERE/"constructions/run.py"],
+            env=formal_env,required=("PASS Base construction:",),timeout=600)
+        run("explicit-pair-api", ["python3",HERE/"pair-interface/run.py"],
+            env=formal_env,required=("PASS explicit pair API:",),timeout=600)
+        run("typed-lambda-orthogonality", ["python3",HERE/"typed-lambda/run.py"],
+            env=formal_env,required=("PASS typed lambda:",),timeout=600)
+        for file in ("same-source.rkt","client.rkt"):
+            label=Path(file).stem
+            src=HERE/"fixtures"/file
+            old=trace(label+"-reference",src,collect_env(old_collection))
+            new=trace(label+"-formal",src,formal_env)
+            audited=trace(label+"-formal-audit",src,formal_env,audit=True)
+            compare(label+"-old-new",old,new)
+            compare(label+"-source-audit",new,audited)
+            independent_replay(label+"-audit",audited)
+        # The public cons is now one ordinary nondependent small-product function. Its old
+        # two-value type is still rejected, but by type mismatch instead of
+        # a missing name. Check both distinct diagnostics against actual code.
+        negatives = {"annotation.rkt":"type mismatch",
+                     "large-type.rkt":"large type is not an inhabitant of U",
+                     "ordinary-cons.rkt":"unbound mathematical name","opacity.rkt":"type mismatch",
+                     "private-refl.rkt":"private proof introduction","no-eta.rkt":"type mismatch"}
+        for file,diagnostic in negatives.items():
+            src=HERE/"negative"/file
+            run("ref-negative-"+file,[racket,src],env=collect_env(old_collection),reject=diagnostic,source=src)
+            for audited in (False,True):
+                run("formal-negative-"+("audit-" if audited else "")+file,[racket,src],
+                    env=formal_env | ({"PREPIE_VERIFY_SOURCE":"1"} if audited else {}),
+                    reject=("type mismatch" if file == "ordinary-cons.rkt" else diagnostic),source=src)
+        old_record=HERE/"fixtures/old-record.rkt"
+        run("old-record-original",[racket,old_record],env=collect_env(legacy_collection))
+        run("old-record-formal-documented-delta",[racket,old_record],env=formal_env,
+            reject="#:type-name Type",source=old_record)
+        # Reuse exact history fixture data, not the old adapter's hardcoded
+        # collection resolution. Explicitly select formal collection for
+        # the same positive and negative source files.
+        table={}
+        module=ast.parse((old_collection/"check.py").read_text())
+        for statement in module.body:
+            if isinstance(statement,ast.Assign):
+                for target in statement.targets:
+                    if isinstance(target,ast.Name) and target.id in ("POS","NEG"):
+                        table[target.id]=ast.literal_eval(statement.value)
+        if len(table.get("POS",[]))!=9 or len(table.get("NEG",{}))!=31:
+            raise SystemExit("unexpected pinned fixture manifest")
+        migrated = materialize_history()
         for rel in table["POS"]:
             label=rel.replace("/","-").replace(".rkt","")
             src=old_collection/"examples"/rel
@@ -233,7 +271,9 @@ with tempfile.TemporaryDirectory(prefix="pre-pie-migration-") as temp:
         independent_replay("math-client",audited)
         # Existing nontrivial finite category fixture via formal collection,
         # not a full import or new category implementation.
-        ctp=trace("ctp-client-formal",old_collection/"examples/ctp/client.rkt",formal_env,audit=True)
+        migrated=materialize_history()
+        trace("ctp-client-reference",old_collection/"examples/ctp/client.rkt",collect_env(old_collection))
+        ctp=trace("ctp-client-formal",migrated/"ctp/client.rkt",formal_env,audit=True)
         independent_replay("ctp-client",ctp)
     elif args.group=="docs":
         run("tutorial-formal",["python3",ROOT/"docs/tutorial-zh/run.py","--recheck"],env=formal_env,timeout=600)
