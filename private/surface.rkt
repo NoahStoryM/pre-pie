@@ -1,6 +1,7 @@
 #lang racket/base
 (require racket/list racket/string
-         (only-in racket/base [let host-racket-let] [let* host-racket-let*])
+         (only-in racket/base [let host-racket-let] [let* host-racket-let*]
+                  [set! host-racket-set!])
          (only-in "../elaborator.rkt" check-source verify-source
                   exn:fail:pre-pie? exn:fail:pre-pie-source)
          (only-in "check.rkt" exn:fail:pre-pie)
@@ -30,7 +31,7 @@
                      [kw-with-record with-record]
                      [kw-match match]
                      [kw-match-define match-define]
-                     [kw-let let] [kw-let* let*]
+                     [kw-let let] [kw-let* let*] [kw-set! set!]
                      [kw-record record]
                      [kw-define define]
                      [kw-opaque define-opaque]
@@ -168,6 +169,7 @@
                (cons #'kw-match 'match)
                (cons #'kw-match-define 'match-define)
                (cons #'kw-let 'let) (cons #'kw-let* 'let*)
+               (cons #'kw-set! 'set!)
                (cons #'kw-record 'record)
                (cons #'kw-define 'define)
                (cons #'kw-opaque 'define-opaque)
@@ -203,6 +205,7 @@
 (define-syntax kw-match-define (math-syntax 'match-define))
 (define-syntax kw-let (math-syntax 'let))
 (define-syntax kw-let* (math-syntax 'let*))
+(define-syntax kw-set! (math-syntax 'set!))
 (define-syntax kw-record (math-syntax 'record))
 (define-syntax kw-define (math-syntax 'define))
 (define-syntax kw-opaque (math-syntax 'define-opaque))
@@ -380,7 +383,17 @@
   ;; Body definitions are explicitly sequential, nonrecursive. Keep the
   ;; historical match-define -> match path and insert each ordinary
   ;; definition as one transparent let*. A leading signature is adjacent.
-  (define (sequence-body forms at [shadowed '()])
+  (define (sequence-body forms at [shadowed '()] [owned '()])
+    ;; P1: only named local definitions introduced earlier in this same
+    ;; sequential source body may be versioned. Let parameters, outer
+    ;; definitions and abstract binders do not grant this capability.
+    (define (local-owned? x)
+      (and (not (wildcard? x)) (mentions-any? x owned)))
+    (define (owned-after-pattern pat)
+      (match (syntax->list pat)
+        [(cons _ xs)
+         (filter (lambda (x) (not (mentions-any? x (filter identifier? xs)))) owned)]
+        [_ owned]))
     (define (extend pat)
       (match (syntax->list pat)
         [(cons _ xs) (append (filter (lambda (x) (and (identifier? x) (not (wildcard? x)))) xs)
@@ -391,7 +404,8 @@
     (define (rest-binding name rhs rest [ty #f])
       (define b (if ty (list name #'kw-colon ty rhs) (list name rhs)))
       (like at (list #'kw-let* (list b)
-                     (sequence-body rest at (cons name shadowed)))))
+                     (sequence-body rest at (cons name shadowed)
+                                    (if (wildcard? name) owned (cons name owned))))))
     (define (definition f rest [signature #f] [signed-name #f])
       (match (syntax->list f)
         [(list op header colon ty bodies ...)
@@ -428,6 +442,9 @@
       (when (zero? fuel) (raise-syntax-error 'pre-pie "surface expansion budget exhausted" f))
       (match (syntax->list f)
         [(cons (? identifier? op) _)
+         (when (and (free-identifier=? op #'host-racket-set!)
+                    (not (mentions-any? op shadowed)))
+           (raise-syntax-error 'pre-pie "Racket set! is not mathematical syntax; import Pre-Pie set! for macro templates" f))
          (define tr (and (not (mentions-any? op shadowed)) (not (keyword op))
                          (not (list-mode op)) (binding-value op)))
          (if (and (procedure? tr) (not (math-binding? tr)))
@@ -441,19 +458,21 @@
            (define f (car forms))
            (when (and (pair? (syntax-e f))
                       (let ([xs (syntax->list f)])
-                        (and xs (pair? xs) (memq (keyword (car xs)) '(define : match-define))
+                        (and xs (pair? xs) (memq (keyword (car xs)) '(define : match-define set!))
                              (not (mentions-any? (car xs) shadowed)))))
-             (raise-syntax-error 'pre-pie "local definitions need a final result" at f))
+             (raise-syntax-error 'pre-pie (if (eq? (keyword (car (syntax->list f))) 'set!)
+                                           "set! needs a final result"
+                                           "local definitions need a final result") at f))
            f]
           [else
            (match (syntax->list (car forms))
              [(list op pat value)
               #:when (actual? op 'match-define)
-              (like at (list #'kw-match value (list pat (sequence-body (cdr forms) at (extend pat)))))]
+              (like at (list #'kw-match value (list pat (sequence-body (cdr forms) at (extend pat) (owned-after-pattern pat)))))]
              [(list op pat value colon result)
               #:when (and (actual? op 'match-define) (eq? (keyword colon) ':))
               (like at (list #'kw-match value #'kw-colon result
-                             (list pat (sequence-body (cdr forms) at (extend pat)))))]
+                             (list pat (sequence-body (cdr forms) at (extend pat) (owned-after-pattern pat)))))]
              [(list op (? identifier? name) type)
               #:when (actual? op ':)
               (unless (pair? (cddr forms))
@@ -462,7 +481,26 @@
              [(list op _ ...)
               #:when (actual? op 'define)
               (definition (car forms) (cdr forms))]
-             [_ (raise-syntax-error 'pre-pie "only leading match-define forms, local define/signature forms and one result are supported" at (car forms))])]))
+             [(list op (? identifier? name) colon ty rhs)
+              #:when (and (actual? op 'set!) (eq? (keyword colon) ':)
+                          (not (mentions-any? colon shadowed)))
+              (unless (local-owned? name)
+                (raise-syntax-error 'pre-pie "set! target must be a named local definition earlier in this body" (car forms) name))
+              ;; Optional inline ascription is the existing typed local
+              ;; binding route; its type *and* RHS see the old version.
+              (rest-binding name rhs (cdr forms) ty)]
+             [(list op (? identifier? name) rhs)
+              #:when (actual? op 'set!)
+              (unless (local-owned? name)
+                (raise-syntax-error 'pre-pie "set! target must be a named local definition earlier in this body" (car forms) name))
+              ;; Compile RHS before introducing the fresh version, just as
+              ;; for an ordinary sequential definition. Old captured terms
+              ;; have already received stable canonical binding identities.
+              (rest-binding name rhs (cdr forms))]
+             [(list op _ ...)
+              #:when (actual? op 'set!)
+              (raise-syntax-error 'pre-pie "expected (set! name rhs) or (set! name : type rhs)" (car forms))]
+             [_ (raise-syntax-error 'pre-pie "only leading match-define forms, local define/signature forms, set! forms and one result are supported" at (car forms))])]))
   ;; Every explicitly typed lambda becomes the ordinary source ascription
   ;; of an untyped lambda. Its telescope is shared *as syntax*: during
   ;; compilation the Pi and lambda binders acquire independent fresh
@@ -509,6 +547,8 @@
           (like f (list (if (eq? (keyword op) 'define-opaque) #'kw-opaque #'kw-define) name e))))
   (define (lower-top f [has-annotation? #f])
     (match (syntax->list f)
+      [(list op _ ...) #:when (eq? (keyword op) 'set!)
+       (raise-syntax-error 'pre-pie "set! is only allowed in a local definition sequence" f)]
       [(list op header colon result bodies ...)
        #:when (and (memq (keyword op) '(define define-opaque))
                    (eq? (keyword colon) ':))
@@ -915,6 +955,12 @@
                      (not (math-slot op))
                      (or (free-identifier=? op #'host-racket-let) (free-identifier=? op #'host-racket-let*)))
             (raise-syntax-error 'pre-pie "Racket let/let* is not mathematical syntax; import Pre-Pie let/let* for macro templates" op))
+          (when (and (identifier? op) (not head)
+                     (not (local-ref op locals)) (not (global-ref op globals))
+                     (not (math-slot op)) (free-identifier=? op #'host-racket-set!))
+            (raise-syntax-error 'pre-pie "Racket set! is not mathematical syntax; import Pre-Pie set! for macro templates" op))
+          (when (eq? head 'set!)
+            (raise-syntax-error 'pre-pie "set! is only allowed before the final result in a local definition sequence" s))
           ;; Expand ordinary native macro transformers, not checked mathematical
           ;; functions or the authentic mathematical syntax tokens themselves.
           (define transformer
