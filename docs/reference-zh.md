@@ -104,8 +104,8 @@ U 的项；`(Π ([A : U]) A)` 和 `(→ U U)` 是合法大类型，能作为
 | `(Σ ([x : A] ...) B)` / `Sigma` | 依赖对类型，后续类型可以使用先前绑定 |
 | `(Pair A B)` / `(Pairof A B)` | 非依赖 Σ 的派生语法 |
 | `(pack a b)` | 在预期 Σ 类型下检查构造（大小类型均可） |
-| `(cons A a F b)` | 小类型族的普通透明一等构造函数，支持部分应用 |
-| `(car p)`、`(cdr p)` | 类型导向地派生 split，允许依赖结果 |
+| `(cons A a B b)`、`(car A B p)`、`(cdr A B p)` | 普通小积透明一等函数，显式类型参数 |
+| `(cons* A a F b)`、`(car* A F p)`、`(cdr* A F p)` | 依赖小积透明一等函数，显式类型族 |
 | `(split p (z C) ((x y) k))` | 依赖消去；z 只绑定在目标 C，x、y 只绑定在分支 k |
 | `Null`、`null` | 可缩类型及其中心，由已有 Π、Σ、Id 派生 |
 | `(List* T ... R)` / `(List T ...)` | 非依赖积链；显式 R / 固定 Null 尾端 |
@@ -119,10 +119,24 @@ U 的项；`(Π ([A : U]) A)` 和 `(→ U U)` 是合法大类型，能作为
 生成 Σ/pack/ann 证据，零元 `(list)` 是带 Null 类型的 null。`(list* R r)`
 是 `(ann r R)`；至少需要一个类型值组。它们不是递归 List，没有 Listof。
 
-`cons` 本身的类型为 `(Π ([A : U] [a : A] [F : (→ A U)] [b : (F a)]) (Σ ([x : A]) (F x)))`；
-完全应用 `(cons A a F b)` 的类型为 `(Σ ([x : A]) (F x))`。
-普通函数定义体就是 `(pack a b)`。不推测任意类型族。大 Σ、U 值的包装由明确期待类型的 pack 或 list* 完成。
-旧 `(cons a b)` 不再表示构造，二参数调用是普通部分应用。
+六个透明一等函数（均显式接受类型参数）的类型：
+
+```racket
+(: cons (Π ([A : U] [a : A] [B : U] [b : B]) (Pair A B)))
+(: car (Π ([A : U] [B : U] [p : (Pair A B)]) A))
+(: cdr (Π ([A : U] [B : U] [p : (Pair A B)]) B))
+(: cons* (Π ([A : U] [a : A] [F : (→ A U)] [b : (F a)])
+             (Σ ([x : A]) (F x))))
+(: car* (Π ([A : U] [F : (→ A U)] [p : (Σ ([x : A]) (F x))]) A))
+(: cdr* (Π ([A : U] [F : (→ A U)] [p : (Σ ([x : A]) (F x))])
+            (F (car* A F p))))
+```
+
+`cons*` 使用 pack；`car*/cdr*` 通过 split 派生；普通三式使用常值类型族。
+六者皆可部分应用、高阶传递、重命名与重导出。不推测任意类型族。
+大 Σ、U 值的包装使用明确期待类型的 pack 或 list*；大 Σ 的消去使用 split、
+记录访问器或类型专用普通函数。不存在对所有大类型量化的宇宙。
+不保留旧单参 `(car p)/(cdr p)` 或旧依赖族 cons 写法；`(car A)` 是普通部分应用。
 
 `list*` 中只有尾部之前的组产生 Σ 字段，字段类型引用之前组的绑定，
 每个值仍在原始调用作用域检查。对前缀值，先卫生展开最外层的原生表达式宏：若结果恰是可解析的
@@ -141,14 +155,16 @@ null 为恒等函数和 refl 证据组成的依赖对。任意 Null 项 u 可由
 
 ```racket
 #lang pre-pie
-(define (select [p : (Σ ([A : U]) A)]) : (car p)
-  (split p (z (car z)) ((A x) x)))
+(define (carrier [p : (Σ ([A : U]) A)]) : U
+  (split p (z U) ((A x) A)))
+(define (select [p : (Σ ([A : U]) A)]) : (carrier p)
+  (split p (z (carrier z)) ((A x) x)))
 
 (define (first [a : Word] [b : Word]) : Word
-  (car (ann (pack a b) (Pair Word Word))))
+  (car Word Word (pack a b)))
 
 (define (make-pair [A : U] [B : U] [a : A] [b : B]) : (Pair A B)
-  (cons A a (λ ([_ : A]) : U B) b))
+  (cons A a B b))
 
 (define (swap [p : (List Word (-> Word Word))])
   : (List (-> Word Word) Word)
@@ -156,7 +172,7 @@ null 为恒等函数和 refl 证据组成的依赖对。任意 Null 项 u 可由
   (list (-> Word Word) f Word a))
 ```
 
-`make-pair` 是小类型族为常数的普通函数。`list*` 也能表达大依赖对，例如
+`make-pair` 是普通小积构造；等价于 `(cons* A a (λ (_) B) b)`。`list*` 也能表达大依赖对，例如
 `(list* U A A a)` 对应 `(Σ ([T : U]) T)`；其最后一组的类型 A 依赖前一组绑定。
 通用 typeof、任意表达式的类型自动抽取仍未实现。
 更多大小类型、部分应用和重复前缀的现行可运行正例可见
@@ -320,7 +336,7 @@ ctp [具体非平凡单对象范畴](tutorial-zh/examples/ctp/endomorphisms.rkt)
 Global、de Bruijn Var、作用域证据与签名句柄是实现表示，不是用户侧
 可调用的原语；ann 是源检查标注，擦除后不改变数学项；
 define、define-opaque 是声明规则，不是额外运行期计算原语。
-箭头、自动柯里化、Pair/Pairof、cons、car/cdr、公开 refl、Null/null、
+箭头、自动柯里化、Pair/Pairof、cons/car/cdr、cons*/car*/cdr*、公开 refl、Null/null、
 List*/List、list*/list、Record、match、具名/匿名显式 λ、嵌套显式函数头、内联变量/ann 定义及普通数学库均建立在这些规则上，
 不增加可信数学假设。独立 Checked Core 也不扩大数学核心。
 
