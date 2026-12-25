@@ -1,3 +1,3 @@
 #lang pre-pie
 (: invalid (-> Word Word))
-(define invalid (λ ([A : U]) : U A))
+(define invalid (λ ([A : Type0]) : Type0 A))

@@ -2,6 +2,7 @@
 
 当前正式开发基线：[master 10cc67e1](https://github.com/NoahStoryM/pre-pie/tree/10cc67e1bc75d31f25e64051898083758000091e)。
 这轮以已经实现的语言为学习对象，**没有发布版本，也不启动新特性研究**。
+后续维护者裁决只更名表层宇宙 U 为 Type0（核心 U 不变）；本索引固定上述历史收尾基线，现行语法以 README 与语言参考为准。
 此前的 [Base #70 基线 3916adc1](https://github.com/NoahStoryM/pre-pie/tree/3916adc1c7f027d84437109aa04dd3696c3d814a)
 和更早研究基线仍保留。
 

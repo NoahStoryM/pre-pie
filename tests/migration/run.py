@@ -1,5 +1,6 @@
 """Independent migration acceptance; every command uses the actual selected collection."""
 from pathlib import Path
+from type0_history import migrate_pinned_surface, restore_reference_surface, public_diagnostic
 import argparse, ast, hashlib, json, os, re, shutil, subprocess, sys, tempfile, time
 
 HERE = Path(__file__).resolve().parent
@@ -217,6 +218,9 @@ with tempfile.TemporaryDirectory(prefix="pre-pie-migration-") as temp:
             if source.count(old_imports) != 1:
                 raise SystemExit("unexpected history import migration occurrence: " + rel)
             path.write_text(source.replace(old_imports, ""))
+        # The final spelling-only migration is a line-exact audit of old
+        # universe token positions in these disposable surface fixtures.
+        migrate_pinned_surface(migrated)
         return migrated
     if args.group in ("surface","math","docs"):
         origin("formal-origin",formal_env,ROOT/"lang/reader.rkt")
@@ -249,27 +253,32 @@ with tempfile.TemporaryDirectory(prefix="pre-pie-migration-") as temp:
             env=formal_env,required=("PASS Base construction:",),timeout=600)
         run("explicit-pair-api", ["python3",HERE/"pair-interface/run.py"],
             env=formal_env,required=("PASS explicit pair API:",),timeout=600)
+        run("type0-surface-name", ["python3",HERE/"type0/run.py"],
+            env=formal_env,required=("PASS Type0:",),timeout=600)
         run("match-binding", ["python3",HERE/"match-binding/run.py"],
             env=formal_env,required=("PASS match binding:",),timeout=600)
         run("native-module-bindings", ["python3",HERE/"module-bindings/run.py"],
             env=formal_env,required=("PASS module bindings:",),timeout=600)
         run("typed-lambda-orthogonality", ["python3",HERE/"typed-lambda/run.py"],
             env=formal_env,required=("PASS typed lambda:",),timeout=600)
+        # Both modern fixtures and negative examples are now written with
+        # Type0. The old reference language must see its original U tokens,
+        # never the candidate spelling. Reverse only audited lines in copies.
+        reference_surface=mount/"reference-surface"
+        reference_surface.mkdir()
+        shutil.copytree(HERE/"fixtures",reference_surface/"fixtures")
+        shutil.copytree(HERE/"negative",reference_surface/"negative")
+        restore_reference_surface(reference_surface)
+        old_client=reference_surface/"fixtures"/"client.rkt"
+        text=old_client.read_text()
+        line='(require "facade.rkt" (rename-in "provider.rkt" [Public Original] [seal original-pass]))\n'
+        if text.count(line)!=1:
+            raise SystemExit("unexpected reference client require")
+        old_client.write_text(text.replace(line,line+"(imports Hidden pass Original original-pass)\n"))
         for file in ("same-source.rkt","client.rkt"):
             label=Path(file).stem
             src=HERE/"fixtures"/file
-            old_src=src
-            if file=="client.rkt":
-                # Preserve the old module's explicit registration in a temporary
-                # fixture copy without putting old syntax in the maintained source.
-                old_fixtures=mount/"reference-fixtures"
-                shutil.copytree(HERE/"fixtures",old_fixtures)
-                old_src=old_fixtures/file
-                text=old_src.read_text()
-                line='(require "facade.rkt" (rename-in "provider.rkt" [Public Original] [seal original-pass]))\n'
-                if text.count(line)!=1:
-                    raise SystemExit("unexpected reference client require")
-                old_src.write_text(text.replace(line,line+"(imports Hidden pass Original original-pass)\n"))
+            old_src=reference_surface/"fixtures"/file
             old=trace(label+"-reference",old_src,collect_env(old_collection))
             new=trace(label+"-formal",src,formal_env)
             audited=trace(label+"-formal-audit",src,formal_env,audit=True)
@@ -285,11 +294,12 @@ with tempfile.TemporaryDirectory(prefix="pre-pie-migration-") as temp:
                      "private-refl.rkt":"private proof introduction","no-eta.rkt":"type mismatch"}
         for file,diagnostic in negatives.items():
             src=HERE/"negative"/file
-            run("ref-negative-"+file,[racket,src],env=collect_env(old_collection),reject=diagnostic,source=src)
+            old_src=reference_surface/"negative"/file
+            run("ref-negative-"+file,[racket,old_src],env=collect_env(old_collection),reject=diagnostic,source=old_src)
             for audited in (False,True):
                 run("formal-negative-"+("audit-" if audited else "")+file,[racket,src],
                     env=formal_env | ({"PREPIE_VERIFY_SOURCE":"1"} if audited else {}),
-                    reject=("type mismatch" if file == "ordinary-cons.rkt" else diagnostic),source=src)
+                    reject=("type mismatch" if file == "ordinary-cons.rkt" else public_diagnostic(diagnostic)),source=src)
         old_record=HERE/"fixtures/old-record.rkt"
         run("old-record-original",[racket,old_record],env=collect_env(legacy_collection))
         run("old-record-formal-documented-delta",[racket,old_record],env=formal_env,
@@ -322,7 +332,7 @@ with tempfile.TemporaryDirectory(prefix="pre-pie-migration-") as temp:
                 reject=diagnostic,source=src)
             src=migrated/"negative"/rel
             run("history-negative-"+rel,[racket,src],env=formal_env | {"PREPIE_VERIFY_SOURCE":"1"},
-                reject=diagnostic,source=src)
+                reject=public_diagnostic(diagnostic),source=src)
     elif args.group=="math":
         src=HERE/"fixtures/math-client.rkt"
         audited=trace("math-client-audit",src,formal_env,audit=True)

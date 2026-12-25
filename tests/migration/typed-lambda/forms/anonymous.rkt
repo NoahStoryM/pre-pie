@@ -1,2 +1,2 @@
 #lang pre-pie
-(define id (λ ([A : U] [x : A]) : A x))
+(define id (λ ([A : Type0] [x : A]) : A x))

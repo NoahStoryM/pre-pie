@@ -1,12 +1,14 @@
 #lang racket/base
-(require racket/list
-         (only-in "../elaborator.rkt" check-source verify-source)
+(require racket/list racket/string
+         (only-in "../elaborator.rkt" check-source verify-source
+                  exn:fail:pre-pie? exn:fail:pre-pie-source)
+         (only-in "check.rkt" exn:fail:pre-pie)
          (for-syntax racket/base racket/list racket/match syntax/apply-transformer))
 (provide (rename-out [pie-module-begin #%module-begin])
          require provide rename-in rename-out prefix-in only-in except-in all-from-out submod file for-syntax
          define-syntax define-syntax-rule refl
          (rename-out
-                     [kw-u U]
+                     [kw-type0 Type0]
                      [kw-word Word]
                      [kw-pi Pi] [kw-pi Π]
                      [kw-sigma Sigma] [kw-sigma Σ]
@@ -37,7 +39,41 @@
                      [pie-cons cons] [pie-car car] [pie-cdr cdr] [pie-Pairof Pairof]))
 
 ;; A binding is a checked graph node and its private canonical stock name.
-;; Only native binding origins registered by imports can enter the resolver.
+;; Only native mathematical bindings can enter the resolver. The public
+;; lexical universe token Type0 lowers to the unchanged stock atom U.
+;;
+;; Present the stock checker's universe diagnostics in the public language.
+;; This is only presentation: preserve the source syntax and exception
+;; type/continuation marks, never replace a user binder or alter raw .pp
+;; output. Resolved mathematical names are fresh symbols, distinct from U.
+(define (surface-datum d)
+  (cond [(eq? d 'U) 'Type0]
+        [(pair? d) (cons (surface-datum (car d)) (surface-datum (cdr d)))]
+        [else d]))
+(define (surface-source-error e)
+  (define msg (exn-message e))
+  (define src (exn:fail:pre-pie-source e))
+  (define shown
+    (cond [(string-suffix? msg "U is a large type, not an inhabitant of U")
+           (regexp-replace #rx"U is a large type, not an inhabitant of U$" msg
+                           "Type0 is a large type, not an inhabitant of Type0")]
+          [(string-suffix? msg "large type is not an inhabitant of U")
+           (regexp-replace #rx"large type is not an inhabitant of U$" msg
+                           "large type is not an inhabitant of Type0")]
+          [else
+           (define datum (syntax->datum src))
+           (define raw (format "~s" datum))
+           (define replacement (format "~s" (surface-datum datum)))
+           (define prefix
+             (for/or ([heading '("type mismatch: " "not a type: ")])
+               (define suffix (string-append heading raw))
+               (and (string-suffix? msg suffix) heading)))
+           (if prefix
+               (string-append (substring msg 0 (- (string-length msg) (string-length raw)))
+                              replacement)
+               msg)]))
+  (if (equal? shown msg) (raise e)
+      (raise (exn:fail:pre-pie shown (exn-continuation-marks e) src))))
 (struct unit (deps forms))
 (struct term (unit key))
 (define (initialize imports replacements keys forms)
@@ -54,7 +90,9 @@
           [else (hash-set! seen u #t)
                 (append (append-map collect (unit-deps u)) (unit-forms u))]))
   (define all (collect next))
-  (define source (check-source all #:budget 100000000))
+  (define source
+    (with-handlers ([exn:fail:pre-pie? surface-source-error])
+      (check-source all #:budget 100000000)))
   (when (equal? (getenv "PREPIE_VERIFY_SOURCE") "1")
     (verify-source source #:producer-budget 100000000 #:verification-budget 100000000 #:comparison-budget 100000000)
     (when (equal? (getenv "PREPIE_PRINT_EXPANSION") "1")
@@ -106,7 +144,7 @@
   ;; Intrinsic surface syntax is identified by its native lexical binding,
   ;; not by its external spelling. Neither marker is a proof certificate.
   (define native-keywords
-    (list (cons #'kw-u 'U)
+    (list (cons #'kw-type0 'U)
                (cons #'kw-word 'Word)
                (cons #'kw-pi 'Pi)
                (cons #'kw-sigma 'Sigma)
@@ -139,7 +177,7 @@
     (and (identifier? id)
          (ormap (lambda (h) (free-identifier=? id h))
                 (list #'require #'provide #'define-syntax #'define-syntax-rule)))))
-(define-syntax kw-u (math-syntax 'U))
+(define-syntax kw-type0 (math-syntax 'U))
 (define-syntax kw-word (math-syntax 'Word))
 (define-syntax kw-pi (math-syntax 'Pi))
 (define-syntax kw-sigma (math-syntax 'Sigma))

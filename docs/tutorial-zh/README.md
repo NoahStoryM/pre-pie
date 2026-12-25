@@ -48,42 +48,42 @@ python3 docs/tutorial-zh/run.py --recheck
 
 ```racket
 #lang pre-pie
-(: id (Π ([A : U] [x : A]) A))
+(: id (Π ([A : Type0] [x : A]) A))
 (define (id A x) x)
 
-(define (id-inline [A : U] [x : A]) : A x)
+(define (id-inline [A : Type0] [x : A]) : A x)
 
 (: word-id (-> Word Word))
 (define word-id (id Word))
 ```
 
-`A : U` 表示 A 是一个小类型，后一个参数 x 的类型依赖 A。`(id Word)` 部分应用后是 Word → Word 的函数。这里 `Word` 是抽象的小类型，而不是整数常量。没有现成的 Word 数值、算术或机器地址操作可用。
+`Type0` 是表层现行的小类型宇宙名称，核心仍拼写 U；不保留公开 U 或 Type 别名，也没有 Type1 或宇宙层级规则。程序员可以自行定义普通名称 U。`A : Type0` 表示 A 是一个小类型，后一个参数 x 的类型依赖 A。`(id Word)` 部分应用后是 Word → Word 的函数。这里 `Word` 是抽象的小类型，而不是整数常量。没有现成的 Word 数值、算术或机器地址操作可用。
 
 显式类型写法共享同一个带类型的定义：独立签名、内联具名函数、带类型的匿名 λ，以及表达式标注 ann。下面是 [完整实际示例](examples/07-typed-lambda.rkt) 的片段：
 
 ```racket
-(define (id1 [A : U] [x : A]) : A x)
-(define id2 (λ ([A : U] [x : A]) : A x))
-(define id3 (ann (λ (A x) x) (Π ([A : U] [x : A]) A)))
-(: id4 (Π ([A : U] [x : A]) A))
+(define (id1 [A : Type0] [x : A]) : A x)
+(define id2 (λ ([A : Type0] [x : A]) : A x))
+(define id3 (ann (λ (A x) x) (Π ([A : Type0] [x : A]) A)))
+(: id4 (Π ([A : Type0] [x : A]) A))
 (define id4 (lambda (A x) x))
-(define id5 : (Π ([A : U] [x : A]) A) (λ (A x) x))
-(define ((id6 [A : U]) [x : A]) : A x)
+(define id5 : (Π ([A : Type0] [x : A]) A) (λ (A x) x))
+(define ((id6 [A : Type0]) [x : A]) : A x)
 ```
 
-带类型的匿名 λ（λ 或 lambda）派生为 `(ann (λ (A x) x) (Π ([A : U] [x : A]) A))`，因此也可直接作为表达式，例如 `((λ ([x : Word]) : Word x) w)`（w : Word）。顶层 `(define v : T e)`、直接显式 `(define v (ann e T))` 与 `(: v T)` 后接 `(define v e)` 检查同一个 e 和 T；若独立签名后的 RHS 本身是 ann 或带类型 λ，则内外两个标注都检查，不丢掉错误断言；不要重复书写独立签名与内联变量或具名函数签名。仍不支持无标注的普通顶层综合或从任意宏产生的 RHS 自动建立定义（见反例 16）。嵌套显式具名函数头从内到外保留每组绑定：
-`(define ((id [A : U]) [x : A]) : A x)` 表示先抽象 A，再抽象 x。分组不是固定运行期元数；组内普通名称不能重名，跨组允许词法遮蔽。`_` 是每次独立占一个位置且不可引用的匿名绑定，可重复；空组同样折叠。当前仅新增显式带类型的嵌套函数头（语法递归，不是递归函数定义），不支持普通未标注嵌套头。
+带类型的匿名 λ（λ 或 lambda）派生为 `(ann (λ (A x) x) (Π ([A : Type0] [x : A]) A))`，因此也可直接作为表达式，例如 `((λ ([x : Word]) : Word x) w)`（w : Word）。顶层 `(define v : T e)`、直接显式 `(define v (ann e T))` 与 `(: v T)` 后接 `(define v e)` 检查同一个 e 和 T；若独立签名后的 RHS 本身是 ann 或带类型 λ，则内外两个标注都检查，不丢掉错误断言；不要重复书写独立签名与内联变量或具名函数签名。仍不支持无标注的普通顶层综合或从任意宏产生的 RHS 自动建立定义（见反例 16）。嵌套显式具名函数头从内到外保留每组绑定：
+`(define ((id [A : Type0]) [x : A]) : A x)` 表示先抽象 A，再抽象 x。分组不是固定运行期元数；组内普通名称不能重名，跨组允许词法遮蔽。`_` 是每次独立占一个位置且不可引用的匿名绑定，可重复；空组同样折叠。当前仅新增显式带类型的嵌套函数头（语法递归，不是递归函数定义），不支持普通未标注嵌套头。
 
 `(-> A B C)` 是非依赖函数类型，等于 A → (B → C)；`(f a b)` 依次应用。类型构造也可用普通函数表示，例如（完整文件内的片段）：
 
 ```racket
-(define (Diagonal [A : U]) : U (Pair A A))
-(define (Twice [F : (-> U U)] [A : U]) : U (F (F A)))
-(: Four U)
+(define (Diagonal [A : Type0]) : Type0 (Pair A A))
+(define (Twice [F : (-> Type0 Type0)] [A : Type0]) : Type0 (F (F A)))
+(: Four Type0)
 (define Four (Twice Diagonal Word))
 ```
 
-**边界。** `Word : U`，但 `U` 本身是大类型，不是 U 的元素。大类型可以作为明确的签名，如 `(-> U U)`；不能把它塞进接受小类型 U 的参数。支持 Π/Pi、Σ/Sigma、λ/lambda、→/-> 等拼写。零元柯里化是空折叠：`(Π () R)`、`(Σ () R)` 等价展开为 R；`(lambda () e)` 与普通的 `(f)` 展开为 e 和 f，不凭空创建 Unit 参数、thunk 或证明。
+**边界。** `Word : Type0`，但 `Type0` 本身是大类型，不是 Type0 的元素。大类型可以作为明确的签名，如 `(-> Type0 Type0)`；不能把它塞进接受小类型 Type0 的参数。支持 Π/Pi、Σ/Sigma、λ/lambda、→/-> 等拼写。零元柯里化是空折叠：`(Π () R)`、`(Σ () R)` 等价展开为 R；`(lambda () e)` 与普通的 `(f)` 展开为 e 和 f，不凭空创建 Unit 参数、thunk 或证明。
 
 ## 2. Pair、Null 和定长异构 List
 
@@ -96,7 +96,7 @@ python3 docs/tutorial-zh/run.py --recheck
 (define (first [x : Word]) : Word
   (car Word Null (pack x null)))
 
-(define (duplicate [A : U] [a : A]) : (Pair A A)
+(define (duplicate [A : Type0] [a : A]) : (Pair A A)
   (cons A a A a))
 ```
 
@@ -104,13 +104,13 @@ python3 docs/tutorial-zh/run.py --recheck
 在没有期待类型时，pack 不能自己推断任意依赖族。依赖小积使用更一般的星号版本：
 
 ```racket
-(define (with-proof [A : U] [a : A]) : (Σ ([x : A]) (= A x x))
+(define (with-proof [A : Type0] [a : A]) : (Σ ([x : A]) (= A x x))
   (cons* A a (λ (x) (= A x x)) (refl A a)))
 ```
 
 `car* A F p` 返回 A，`cdr* A F p` 返回 `(F (car* A F p))`。
 六种函数都是普通透明函数，能部分应用、重命名或作为参数。普通版本由常值类型族派生。
-大 Σ 不在 U 中，不能通过这些小类型函数量化所有大类型；使用 pack/split 或记录访问器。
+大 Σ 不在 Type0 中，不能通过这些小类型函数量化所有大类型；使用 pack/split 或记录访问器。
 旧二值 cons、旧一参投影与旧依赖族 cons 写法不再兼容。
 
 这里的 List 是定长异构积，`List*` 为显式尾类型形式：
@@ -125,7 +125,7 @@ python3 docs/tutorial-zh/run.py --recheck
 | `(list Word a Word b)` | `(ann (pack a (pack b null)) (List Word Word))`（相应匿名 Σ） |
 | `(list* Word a Word b)` | `(ann (pack a b) (Pair Word Word))` |
 
-`list*`/`list` 是依赖构造宏，接收交错的类型和值。例如 `A : U, a : A` 时 `(list* U A A a)` 的类型是 `(Σ ([T : U]) T)`，最后一组是尾类型和尾值，不再包装一层。在后续类型中，前缀若是经原生卫生宏展开后的已有变量，则按绑定身份抽象；重复前缀按顺序遮蔽，值仍在原作用域。一般表达式不自动猜测依赖；固定 Null 尾不作为锚，也不会被抽象。`(list)` 就是一个 Null 项，`list*` 至少一组。更多可运行
+`list*`/`list` 是依赖构造宏，接收交错的类型和值。例如 `A : Type0, a : A` 时 `(list* Type0 A A a)` 的类型是 `(Σ ([T : Type0]) T)`，最后一组是尾类型和尾值，不再包装一层。在后续类型中，前缀若是经原生卫生宏展开后的已有变量，则按绑定身份抽象；重复前缀按顺序遮蔽，值仍在原作用域。一般表达式不自动猜测依赖；固定 Null 尾不作为锚，也不会被抽象。`(list)` 就是一个 Null 项，`list*` 至少一组。更多可运行
 的依赖构造、部分应用和遮蔽例子可见
 [现行构造验收模块](../../tests/migration/constructions/positive.rkt)。
 
@@ -143,14 +143,14 @@ python3 docs/tutorial-zh/run.py --recheck
 
 完整文件：[03-records.rkt](examples/03-records.rkt)。
 
-依赖对不是普通 Pair 的别名：`(Σ ([A : U]) A)` 的第二个字段必须具有第一个字段所给出的类型。第一分量是类型，第二分量是该类型的值。这个 Σ 本身是大类型，使用显式 split 或类型专用普通函数（见完整程序中的 bundle-carrier 和 choose）。多个依赖字段可以自然排成以 Null 结尾的 telescope。
+依赖对不是普通 Pair 的别名：`(Σ ([A : Type0]) A)` 的第二个字段必须具有第一个字段所给出的类型。第一分量是类型，第二分量是该类型的值。这个 Σ 本身是大类型，使用显式 split 或类型专用普通函数（见完整程序中的 bundle-carrier 和 choose）。多个依赖字段可以自然排成以 Null 结尾的 telescope。
 
 下面是一份**完整可直接运行**的小记录程序（与文件中的相关定义一致）：
 
 ```racket
 #lang pre-pie
 (record marked
-  ([A : U] [x : A] [proof : (= A x x)])
+  ([A : Type0] [x : A] [proof : (= A x x)])
   #:type-name Marked)
 
 (define (certificate [p : Marked])
@@ -161,12 +161,12 @@ python3 docs/tutorial-zh/run.py --recheck
   (certificate (marked Word w (refl Word w))))
 ```
 
-- `marked` 是构造器，`Marked` 是结构性类型名；`#:type-name` 必须明确写出且与构造器不同，不靠大小写猜测。实际类型是 `(Σ ([A : U] [x : A] [proof : (= A x x)]) Null)`。
+- `marked` 是构造器，`Marked` 是结构性类型名；`#:type-name` 必须明确写出且与构造器不同，不靠大小写猜测。实际类型是 `(Σ ([A : Type0] [x : A] [proof : (= A x x)]) Null)`。
 - `marked-A`、`marked-x`、`marked-proof` 是普通透明的 checked 函数，后两个结果类型依赖前面的投影。`(marked Word)` 可部分应用；它们也能作为普通参数。
 - 字段共享一个依赖环境。模式将已有证据取出，不需要 programmer 手写层层 split。空记录就是 Null，单字段记录仍有 Null 尾端。两个记录若同顺序的字段类型在对应绑定下定义相等，则其结构类型可转换；标签不赋予名义身份。
-- Marked 含有 A : U，是大类型，不可写为 `(: Marked U)`。这里类型名是局部结构 schema；名义 `struct` 仍待研究。
+- Marked 含有 A : Type0，是大类型，不可写为 `(: Marked Type0)`。这里类型名是局部结构 schema；名义 `struct` 仍待研究。
 
-**何时需要更多标注？** 直接注解且可见签名足够时，省略返回类型标注就像上面的 certificate。当前自动推断范围有限；例如 `(: read-carrier (Π ([p : Marked]) U))` 与 `(define (read-carrier q) ...)` 的参数名字不同，写 `(match q : U [(marked A x proof) A])` 即可。宏展开后的变量匹配按该变量的词法绑定身份抽象返回类型；一般表达式（包括显式 ann）采用常值族。需要依赖一般表达式，可通过普通的带类型 λ 先命名：
+**何时需要更多标注？** 直接注解且可见签名足够时，省略返回类型标注就像上面的 certificate。当前自动推断范围有限；例如 `(: read-carrier (Π ([p : Marked]) Type0))` 与 `(define (read-carrier q) ...)` 的参数名字不同，写 `(match q : Type0 [(marked A x proof) A])` 即可。宏展开后的变量匹配按该变量的词法绑定身份抽象返回类型；一般表达式（包括显式 ann）采用常值族。需要依赖一般表达式，可通过普通的带类型 λ 先命名：
 
 ```racket
 (define (from-expression [w : Word]) : (= Word w w)
@@ -186,17 +186,17 @@ python3 docs/tutorial-zh/run.py --recheck
 - 定义相等：检查器通过正规化判断两个项能否变成同一个项，如 `(id Word x)` 与 x。
 - 命题相等：有一个值具有 `(= A a b)` 类型，代表数学证据。这并不自动令 a、b 定义相等。
 
-公开的 `refl` 是普通透明函数，类型 `(Π ([A : U] [x : A]) (= A x x))`。端点若定义相等，`(refl A x)` 可以证明它们的命题相等。两个任意 Word 值却不因此相等。
+公开的 `refl` 是普通透明函数，类型 `(Π ([A : Type0] [x : A]) (= A x x))`。端点若定义相等，`(refl A x)` 可以证明它们的命题相等。两个任意 Word 值却不因此相等。
 
 已有证明可通过 J 使用，例如相等的对称性：
 
 ```racket
-(define (sym [A : U] [a : A] [b : A] [p : (= A a b)])
+(define (sym [A : Type0] [a : A] [b : A] [p : (= A a b)])
   : (= A b a)
   (J p (y q (= A y a)) (refl A a)))
 ```
 
-直觉：对 p 做依赖消去，只需检查 y=a、q=refl 的情形。J 遇到真正的 refl 可以计算；对抽象、不透明证明，不能假定它就是 refl。文件中还给出 trans、transport、Null 的可缩性证明及大 Id 的消去。**Null 的可缩性是命题证明，不是新增判断等式**：未知的 Null 值不是判断上等于 null。也不自动认为重新构造一个中立 Pair/Record 与原项定义相等，没有一般的 η、等式反射或函数外延性。大载体 Id 如 `(= U Word Word)` 可以形成，但 public refl 只接受小类型，`(refl U Word)` 仍不可用。
+直觉：对 p 做依赖消去，只需检查 y=a、q=refl 的情形。J 遇到真正的 refl 可以计算；对抽象、不透明证明，不能假定它就是 refl。文件中还给出 trans、transport、Null 的可缩性证明及大 Id 的消去。**Null 的可缩性是命题证明，不是新增判断等式**：未知的 Null 值不是判断上等于 null。也不自动认为重新构造一个中立 Pair/Record 与原项定义相等，没有一般的 η、等式反射或函数外延性。大载体 Id 如 `(= Type0 Word Word)` 可以形成，但 public refl 只接受小类型，`(refl Type0 Word)` 仍不可用。
 
 ## 5. 模块与抽象屏障
 
@@ -214,7 +214,7 @@ Racket 的 `require/provide` 管理原生绑定；数学源码默认自动识别
 (match-define (marked token-A token-x token-proof) token)
 ```
 
-顶层 match-define 先检查隐藏的整个值，再定义透明投影绑定。即使内部字段类型是 Word→Word、字段值是恒等函数，客户端仍只能使用抽象的 token-A、token-x 和已检查的 token-proof，不能擅自揭开 token。文件另有真实 Racket 卫生宏 `retain`，证明它不会捕获调用者变量。宏产生的数学项仍要通过同一可信检查。目前默认数学语法本身是原生卫生绑定（U、Word、λ、Π 等）。在普通 Racket 模块定义数学宏时，可用 (require (prefix-in pp: pre-pie/base)) 并在模板中写 pp:lambda、pp:Word、pp::；这与 Racket 自身的 lambda 不同。仍不支持任意顶层宏和任意宿主指令别名。当前实现不是通用模块签名、名义 Struct、生成式抽象类型或宿主代码沙箱。
+顶层 match-define 先检查隐藏的整个值，再定义透明投影绑定。即使内部字段类型是 Word→Word、字段值是恒等函数，客户端仍只能使用抽象的 token-A、token-x 和已检查的 token-proof，不能擅自揭开 token。文件另有真实 Racket 卫生宏 `retain`，证明它不会捕获调用者变量。宏产生的数学项仍要通过同一可信检查。目前默认数学语法本身是原生卫生绑定（Type0、Word、λ、Π 等）。在普通 Racket 模块定义数学宏时，可用 (require (prefix-in pp: pre-pie/base)) 并在模板中写 pp:lambda、pp:Word、pp::；这与 Racket 自身的 lambda 不同。仍不支持任意顶层宏和任意宿主指令别名。当前实现不是通用模块签名、名义 Struct、生成式抽象类型或宿主代码沙箱。
 
 ## 6. 直接导入普通数学库
 
@@ -241,7 +241,7 @@ Racket 的 `require/provide` 管理原生绑定；数学源码默认自动识别
 - `pre-pie/math/unit`：unit-elim、unit-contract（同义透明别名 null-contract）。Null/null 仍由 Base 提供同一个来源；unit-elim 接受小类型值的 motive。
 - `pre-pie/math/products`：pair-swap、pair-assoc-left/right、pair-unit-left/right-intro/elim，及逐点的往返律。assoc 的方向以结果括号为准。
 
-普通库函数接受小类型参数 A : U，所以不能用 `(sym U Word Word p)` 模拟大载体的通用相等运算；需要大载体的消去仍可直接写 J。这些是一般小类型的定理，不止有限样例，但这里没有引入函数外延性或判断 η。逐点证明两个操作互逆也并不意味着 `(Pair Word Null)` 与 Word 定义相等。若需大类型 List/Record，可继续用结构表层语法与显式消去；普通库中的小类型函数不能替代一般大类型的语法构造。
+普通库函数接受小类型参数 A : Type0，所以不能用 `(sym Type0 Word Word p)` 模拟大载体的通用相等运算；需要大载体的消去仍可直接写 J。这些是一般小类型的定理，不止有限样例，但这里没有引入函数外延性或判断 η。逐点证明两个操作互逆也并不意味着 `(Pair Word Null)` 与 Word 定义相等。若需大类型 List/Record，可继续用结构表层语法与显式消去；普通库中的小类型函数不能替代一般大类型的语法构造。
 
 ## 7. 读一个真实的数学库验收例：ctp
 
@@ -262,7 +262,7 @@ Racket 的 `require/provide` 管理原生绑定；数学源码默认自动识别
 
 | 例子 | 边界 |
 | --- | --- |
-| 01、04、11 | 大/小类型分层；U 非 U 居民；公开 refl 不接受 U |
+| 01、04、11 | 大/小类型分层；Type0 非 Type0 居民；公开 refl 不接受 Type0 |
 | 02、03、05、06、07 | 不能凭 refl 证明任意等式、使用私有证明入口、揭开 opaque 或假设 η |
 | 08、09、10 | 零元 λ 不是 thunk，pack 必须有预期类型，List 模式不能忽略错误尾端 |
 | 12、13 | type-name 必须明确，依赖字段证据必须符合类型 |
@@ -285,6 +285,7 @@ Racket 的 `require/provide` 管理原生绑定；数学源码默认自动识别
 | 最后一字段直接终止 | 每字段为 Σ head，固定 Null 尾端；这是表示差异，不是判断相等 |
 | 旧表层拒绝空 Sigma/空 record | 当前空 Σ 折叠；空记录对应 Null |
 | 独立签名为主 | 亦可内联具名/匿名 λ 及显式 ann 定义 |
+| 旧表层 `U` | `Type0`；核心及旧 raw `.pp` 仍是 U |
 | 旧 `(imports ...)` | 原生 `require` 后直接引用数学绑定，不再重复登记 |
 | 旧 `match ... #:motive ...` | 普通 `: R` 或可见期待类型；需要选择性依赖时用 fresh typed λ 或显式 split |
 

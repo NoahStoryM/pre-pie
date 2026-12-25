@@ -1,14 +1,14 @@
 #lang pre-pie
 ; The underlying dependent pair, independently of record notation.
-(define (bundle [x : Word]) : (Σ ([A : U]) A)
+(define (bundle [x : Word]) : (Σ ([A : Type0]) A)
   (pack Word x))
-(define (bundle-carrier [p : (Σ ([A : U]) A)]) : U
-  (split p (z U) ((A x) A)))
-(define (choose [p : (Σ ([A : U]) A)]) : (bundle-carrier p)
+(define (bundle-carrier [p : (Σ ([A : Type0]) A)]) : Type0
+  (split p (z Type0) ((A x) A)))
+(define (choose [p : (Σ ([A : Type0]) A)]) : (bundle-carrier p)
   (split p (z (bundle-carrier z)) ((A x) x)))
 
 (record marked
-  ([A : U] [x : A] [proof : (= A x x)])
+  ([A : Type0] [x : A] [proof : (= A x x)])
   #:type-name Marked)
 (define (certificate [p : Marked])
   : (= (marked-A p) (marked-x p) (marked-x p))
@@ -31,6 +31,6 @@
 (: empty EmptyRecord)
 (define empty empty-record)
 ; The declaration deliberately names a different binder; the bounded
-; result inference does not align it automatically, so provide : U.
-(: read-carrier (Π ([p : Marked]) U))
-(define (read-carrier q) (match q : U [(marked A x proof) A]))
+; result inference does not align it automatically, so provide : Type0.
+(: read-carrier (Π ([p : Marked]) Type0))
+(define (read-carrier q) (match q : Type0 [(marked A x proof) A]))

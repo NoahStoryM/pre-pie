@@ -8,9 +8,9 @@ NEG = {
     "zero-wrong": ("(record E () #:type-name Empty)\n(define (bad) : Word (match E [(E) null]))", "type mismatch"),
     "old-motive": ("(record cell ([x : Word]) #:type-name Cell)\n(define (bad [p : Cell]) : Word (match p #:motive (z Word) [(cell x) x]))", "match no longer accepts"),
     "ann-constant": ("(record cell ([x : Word]) #:type-name Cell)\n(define (bad [p : Cell]) : (= Word (cell-x p) (cell-x p)) (match (ann p Cell) : (= Word (cell-x p) (cell-x p)) [(cell x) (refl Word x)]))", "type mismatch"),
-    "wrong-motive": ("(record cell ([A : U] [x : A]) #:type-name Cell)\n(define (bad [p : Cell]) : (cell-A p) (match p : (cell-A p) [(cell A x) A]))", "type mismatch"),
+    "wrong-motive": ("(record cell ([A : Type0] [x : A]) #:type-name Cell)\n(define (bad [p : Cell]) : (cell-A p) (match p : (cell-A p) [(cell A x) A]))", "type mismatch"),
     "let-frozen": ("(define (bad [x : Word]) : Word (let ([y : Word x]) : Word y))", "unbound mathematical name"),
-    "lambda-not-let": ("(define (bad [x : Word]) : Word ((λ ([T : U]) : T x) Word))", "type mismatch"),
+    "lambda-not-let": ("(define (bad [x : Word]) : Word ((λ ([T : Type0]) : T x) Word))", "type mismatch"),
     "wrong-list-length": ("(define (bad [p : (List Word Word)]) : Word (match p [(list x) x]))", "List pattern arity"),
     "result-pattern-binder": ("(record cell ([x : Word]) #:type-name Cell)\n(define (bad [p : Cell]) : Word (match p : (= Word x x) [(cell x) (refl Word x)]))", "unbound mathematical name"),
 }

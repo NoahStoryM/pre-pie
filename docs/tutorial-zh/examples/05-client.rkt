@@ -7,7 +7,7 @@
   (refl Word x))
 
 ; Schemas are local here; import ordinary mathematical constructors/selectors.
-(record another ([T : U] [v : T] [e : (= T v v)]) #:type-name Other)
+(record another ([T : Type0] [v : T] [e : (= T v v)]) #:type-name Other)
 (define (new [x : Word]) : Other (marked Word x (refl Word x)))
 (define (read-new [x : Word]) : (= Word (marked-x (new x)) x) (refl Word x))
 (: imported-proof (= token-A token-x token-x))

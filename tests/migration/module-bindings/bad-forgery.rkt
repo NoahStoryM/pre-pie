@@ -1,3 +1,3 @@
 #lang pre-pie
 (require "host-forgery.rkt")
-(define Bad : U fake)
+(define Bad : Type0 fake)

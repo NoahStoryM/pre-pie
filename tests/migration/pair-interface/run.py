@@ -6,9 +6,9 @@ HERE=Path(__file__).resolve().parent
 ROOT=HERE.parents[2]
 RACKET=os.environ.get("RACKET","racket")
 EXPECTED={
- "large-domain-pair":"U is a large type","large-domain-first":"U is a large type",
- "large-family-output":"U is a large type","large-ordinary-cons":"U is a large type",
- "large-ordinary-cdr":"U is a large type","large-domain-second":"U is a large type",
+ "large-domain-pair":"Type0 is a large type","large-domain-first":"Type0 is a large type",
+ "large-family-output":"Type0 is a large type","large-ordinary-cons":"Type0 is a large type",
+ "large-ordinary-cdr":"Type0 is a large type","large-domain-second":"Type0 is a large type",
  "neutral-eta-not-defeq":"type mismatch","nonvariable-not-abstracted":"type mismatch",
  "duplicate-shadows-first":"type mismatch","old-unary-car-not-projection":"type mismatch",
  "old-unary-cdr-not-projection":"type mismatch","old-family-cons":"lambda requires a Pi type",
@@ -16,7 +16,7 @@ EXPECTED={
  "pack-no-expected-type":"pack needs a Sigma type","old-pair":"unbound mathematical name",
  "old-1st":"unbound mathematical name","old-2nd":"unbound mathematical name",
  "bare-project-second":"unbound mathematical name","project-first-call":"unbound mathematical name",
- "project-second-call":"unbound mathematical name","large-ordinary-car":"U is a large type",
+ "project-second-call":"unbound mathematical name","large-ordinary-car":"Type0 is a large type",
  "bad-dependent-tail":"type mismatch",
 }
 assert EXPECTED.keys()==CASES.keys()

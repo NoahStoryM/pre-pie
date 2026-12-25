@@ -1,2 +1,2 @@
 #lang pre-pie
-(define invalid (ann #%refl (= U Word Word)))
+(define invalid (ann #%refl (= Type0 Word Word)))

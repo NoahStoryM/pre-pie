@@ -1,9 +1,9 @@
 #lang pre-pie
-(record marked ([A : U] [x : A] [p : (= A x x)]) #:type-name Marked)
+(record marked ([A : Type0] [x : A] [p : (= A x x)]) #:type-name Marked)
 (record one ([w : Word]) #:type-name One)
 (record empty () #:type-name Empty)
-(define (signed-id [A : U] [x : A]) : A x)
-(: separate-id (Pi ([A : U] [x : A]) A))
+(define (signed-id [A : Type0] [x : A]) : A x)
+(: separate-id (Pi ([A : Type0] [x : A]) A))
 (define (separate-id A x) x)
 (define (certificate [p : Marked]) : (= (marked-A p) (marked-x p) (marked-x p))
   (match p [(marked A x p) p]))

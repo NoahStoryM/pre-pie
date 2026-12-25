@@ -30,7 +30,7 @@ Save the following as `hello.rkt`, then run `racket hello.rkt`:
 
 ```racket
 #lang pre-pie
-(define (id [A : U] [x : A]) : A x)
+(define (id [A : Type0] [x : A]) : A x)
 
 (define (same [w : Word]) : (= Word (id Word w) w)
   (refl Word w))
@@ -38,6 +38,9 @@ Save the following as `hello.rkt`, then run `racket hello.rkt`:
 
 Successful instantiation means the definitions and proof checked; it is
 normally silent. `Word` is an abstract small type, not a machine integer.
+`Type0` is the public type of small types; it is not itself an inhabitant of
+Type0. Neither U nor Type is provided as a public alias; U remains the
+internal core spelling and an ordinary user-defined name at the surface.
 
 ## Mathematics and learning
 
@@ -60,7 +63,7 @@ are recognized automatically when referenced in mathematical source:
 #lang pre-pie
 (require pre-pie/math)
 
-(define (back [A : U] [a : A] [b : A] [p : (= A a b)])
+(define (back [A : Type0] [a : A] [b : A] [p : (= A a b)])
   : (= A b a)
   (sym A a b p))
 ```
@@ -89,7 +92,7 @@ enables this second gate for one program. The original source checks always run.
 ## The mathematical core and its boundary
 
 The current calculus has local variables and ordered nonrecursive definitions,
-one universe `U` with an external small/large formation distinction, the
+one universe `U` (public spelling `Type0`) with an external small/large formation distinction, the
 abstract type `Word`, dependent functions (Π, λ, unary application), dependent
 pairs (Σ, pack, split), and intensional identity (Id, refl introduction, based
 J). Conversion is α and compatible β/δ, including split and J β rules.

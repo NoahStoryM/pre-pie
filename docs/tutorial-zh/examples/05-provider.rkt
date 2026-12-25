@@ -1,16 +1,16 @@
 #lang pre-pie
 (provide Exposed Hidden select retain marked marked-A marked-x marked-proof token-A token-x token-proof)
-(: Anchor U)
+(: Anchor Type0)
 (define Anchor (-> Word Word))
-(: Exposed U)
+(: Exposed Type0)
 (define Exposed Anchor)
-(: Hidden U)
+(: Hidden Type0)
 (define-opaque Hidden Anchor)
 (define (select [x : Word] [y : Word]) : Word x)
 (define-syntax-rule (retain result otherwise)
   ((ann (lambda (x) result) (-> Word Word)) otherwise))
 
-(record marked ([A : U] [x : A] [proof : (= A x x)]) #:type-name Marked)
+(record marked ([A : Type0] [x : A] [proof : (= A x x)]) #:type-name Marked)
 (: token Marked)
 (define-opaque token
   (marked (-> Word Word) (lambda (w) w)
