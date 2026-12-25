@@ -175,6 +175,35 @@ with tempfile.TemporaryDirectory(prefix="pre-pie-migration-") as temp:
                     raise SystemExit("unexpected history projection migration occurrence: " + rel + " " + old_surface)
                 source = source.replace(old_surface, new_surface)
             path.write_text(source)
+        # Third migration removes the public explicit match motive. The
+        # historical expression case is lowered to the same nested Split
+        # and ascriptions, not merely a beta-equivalent application, to keep
+        # the exact scoped declaration comparison meaningful.
+        match_changes = {
+            "lists.rkt": [
+                ("(match p #:motive (q (= Word (split q (z Word) ((a b) a)) (split q (z Word) ((a b) a))))",
+                 "(match p : (= Word (split p (z Word) ((a b) a)) (split p (z Word) ((a b) a)))"),
+                ("(match p #:motive (q (= Null q q))", "(match p : (= Null p p)")],
+            "negative/motive-wrong.rkt": [
+                ("(match p #:motive (q (marked-A q))", "(match p : (marked-A p)")],
+        }
+        def motive(q):
+            a = f"(ann {q} Marked)"
+            return f"(= (marked-A {a}) (marked-x {a}) (marked-x {a}))"
+        match_changes["records.rkt"] = [(
+            "(match (make w) #:motive (q (= (marked-A q) (marked-x q) (marked-x q)))\n    [(marked A x p) p])",
+            f"(split (ann (make w) Marked) (q {motive('q')})\n"
+            f"    ((A rest) (split rest (r {motive('(pack A r)')})\n"
+            f"      ((x tail) (split tail (t {motive('(pack A (pack x t))')})\n"
+            f"        ((p end) p))))))")]
+        for rel, edits in match_changes.items():
+            path = migrated / rel
+            source = path.read_text()
+            for before, after in edits:
+                if source.count(before) != 1:
+                    raise SystemExit("unexpected history match migration occurrence: " + rel + " " + before)
+                source = source.replace(before, after)
+            path.write_text(source)
         return migrated
     if args.group in ("surface","math","docs"):
         origin("formal-origin",formal_env,ROOT/"lang/reader.rkt")
@@ -207,6 +236,8 @@ with tempfile.TemporaryDirectory(prefix="pre-pie-migration-") as temp:
             env=formal_env,required=("PASS Base construction:",),timeout=600)
         run("explicit-pair-api", ["python3",HERE/"pair-interface/run.py"],
             env=formal_env,required=("PASS explicit pair API:",),timeout=600)
+        run("match-binding", ["python3",HERE/"match-binding/run.py"],
+            env=formal_env,required=("PASS match binding:",),timeout=600)
         run("typed-lambda-orthogonality", ["python3",HERE/"typed-lambda/run.py"],
             env=formal_env,required=("PASS typed lambda:",),timeout=600)
         for file in ("same-source.rkt","client.rkt"):

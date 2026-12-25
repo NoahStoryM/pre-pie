@@ -317,70 +317,112 @@
     (match (syntax->list pat)
       [(cons op _) (and (identifier? op) (free-identifier=? op #'pie-list))]
       [_ #f]))
-  (define (prepare-visible-list value pat visible)
-    (if (and (list-pattern? pat) (identifier? value))
-        (let ([ty (local-ref value visible)])
-          (if ty (like value (list 'ann value ty)) value))
-        value))
-  (define (add-result-annotation body expected [visible '()])
+  ;; Private metadata only carries already elaborated types within this
+  ;; expansion. It never bypasses checking. In particular no raw codomain is
+  ;; re-expanded when adapting a match to a previously compiled signature.
+  (define match-visible-origin (gensym 'match-visible-origin))
+  (define match-compiled-result (gensym 'match-compiled-result))
+  (define (visible-list-shape raw core shadowing)
+    (match (syntax->list raw)
+      [(cons (? identifier? op) ts)
+       #:when (and (free-identifier=? op #'pie-List)
+                   (not (mentions-any? op shadowing)))
+       (cons (length ts) core)]
+      [#f #:when (and (identifier? raw)
+                      (free-identifier=? raw #'null-type)
+                      (not (mentions-any? raw shadowing)))
+       (cons 0 core)]
+      [_ #f]))
+  (define (compile-expected body raw core locals globals records
+                            [fuel 10000] [visible '()])
+    (when (zero? fuel) (raise-syntax-error 'pre-pie "surface expansion budget exhausted" body))
+    (define (plain b) (compile-term b locals globals records (sub1 fuel)))
+    (define (prepare v)
+      (syntax-property v match-visible-origin visible))
+    (define (mark v)
+      (syntax-property v match-compiled-result core))
     (match (syntax->list body)
       [(list op args inner)
        #:when (and (identifier? op) (memq (syntax-e op) '(lambda λ)))
-       ;; This adapter only handles well-shaped untyped binder groups.
-       ;; Leave malformed groups (e.g. typed fields missing : Result) to
-       ;; compile-term/bind, before any identifier operations below.
-       (define xs
-         (let ([ids (syntax->list args)])
-           (and ids (andmap identifier? ids) ids)))
+       (define xs (syntax->list args))
        (define info
-         (and xs
-              (match (syntax->list expected)
-                [(list t gs codomain)
-                 #:when (memq (syntax-e t) '(Pi Π))
-                 (define fs (groups gs expected))
-                 (and (= (length xs) (length fs))
+         (and xs (andmap identifier? xs)
+              (match (list (syntax->list raw) (syntax->list core))
+                [(list (list rt rg rc) (list ct cg cc))
+                 #:when (and (memq (syntax-e rt) '(Pi Π))
+                             (memq (syntax-e ct) '(Pi Π)))
+                 (define fs (groups rg raw))
+                 (define cs (groups cg core))
+                 (and (= (length fs) (length xs) (length cs))
                       (andmap bound-identifier=? xs (map car fs))
-                      (cons codomain
-                            (for/list ([x xs] [field fs] [i (in-naturals)]
-                                       #:unless (mentions-any? (cadr field) (drop xs i)))
-                              (cons x (cadr field)))))]
-                [(list t tys ... codomain)
-                 #:when (memq (syntax-e t) '(-> →))
-                 (and (= (length xs) (length tys))
-                      (not (mentions-any? codomain xs))
-                      (cons codomain
-                            (for/list ([x xs] [ty tys]
-                                       #:unless (mentions-any? ty xs))
-                              (cons x ty))))]
+                      (list rc cc fs cs))]
+                [(list (list rt rts ... rc) (list ct cts ... cc))
+                 #:when (and (memq (syntax-e rt) '(-> →))
+                             (memq (syntax-e ct) '(-> →)))
+                 (and (= (length xs) (length rts) (length cts))
+                      ;; Arrow domain and codomain have already been
+                      ;; resolved in the outer scope; equal spelling of
+                      ;; a new lambda binder cannot capture their keys.
+                      (list rc cc (map list xs rts) (map list xs cts)))]
                 [_ #f])))
-       ;; Visible types are raw source syntax, not scoped type evidence.
-       ;; Crossing a new binder group can shadow an earlier identifier
-       ;; used by the saved type (or the saved scrutinee itself).
-       ;; Never reinsert such an annotation under the new scope.
-       (define inherited
-         (filter (lambda (entry)
-                   (not (or (mentions-any? (car entry) (or xs '()))
-                            (mentions-any? (cdr entry) (or xs '())))))
-                 visible))
-       (if info (like body (list op args (add-result-annotation inner (car info)
-                                                   (append (cdr info) inherited)))) body)]
+       ;; A raw zero-field Pi is definitionally its codomain and was
+       ;; already eliminated when compiling the signature. An empty λ
+       ;; contributes no bindings, so reuse the same compiled result.
+       (define empty-pi-codomain
+         (and (equal? xs '())
+              (match (syntax->list raw)
+                [(list rt rg rc)
+                 #:when (and (memq (syntax-e rt) '(Pi Π))
+                             (equal? (syntax->list rg) '()))
+                 rc]
+                [_ #f])))
+       (cond
+         [empty-pi-codomain
+          (compile-expected inner empty-pi-codomain core locals globals records
+                            (sub1 fuel) visible)]
+         [(not info) (plain body)]
+         [else
+           (let ()
+             (define-values (ids env) (abstract-bind xs locals body))
+             (define raw-result (car info))
+             (define core-result (cadr info))
+             (define fields (caddr info))
+             (define compiled-fields (cadddr info))
+             (define dep? (memq (syntax-e (car (syntax->list raw))) '(Pi Π)))
+             (define mappings
+               (if dep? (map cons (map car compiled-fields) ids) '()))
+             ;; A type from an outer scope stays scoped to its canonical
+             ;; identities. Only shadowing of the scrutinee key hides a
+             ;; saved shape. Preserve the raw-type conservative same-group
+             ;; policy for dependent telescope fields only.
+             (define inherited
+               (filter (lambda (entry) (not (mentions-any? (car entry) xs))) visible))
+             (define next-visible
+               (append
+                (filter values
+                 (for/list ([x xs] [f fields] [cf compiled-fields] [i (in-naturals)]
+                            #:unless (or (wildcard? x)
+                                         (and dep? (mentions-any? (cadr f) (drop xs i)))))
+                   (define shape (visible-list-shape (cadr f)
+                       (replace-identities (cadr cf) (take mappings (if dep? i 0)))
+                       (append (if dep? (take xs i) '()) (map car locals))))
+                   (and shape (cons x shape))))
+                inherited))
+             (define result
+               (compile-expected inner raw-result
+                 (replace-identities core-result mappings) env globals records
+                 (sub1 fuel) next-visible))
+             (if (null? ids) result (like body (list op ids result))))])]
       [(list op schema value named branch)
        #:when (eq? (syntax-e op) 'with-record)
-       (like body (list op schema value named ': expected branch))]
+       (plain (like body (list op schema value named ': (mark raw) branch)))]
       [(list op value clause)
        #:when (eq? (syntax-e op) 'match)
-       (match (syntax->list clause)
-         [(list pat _) (like body (list op (prepare-visible-list value pat visible)
-                                           ': expected clause))]
-         [_ body])]
+       (plain (like body (list op (prepare value) ': (mark raw) clause)))]
       [(list op value marker result clause)
-       #:when (and (eq? (syntax-e op) 'match)
-                   (memq (syntax-e marker) '(: #:motive)))
-       (match (syntax->list clause)
-         [(list pat _) (like body (list op (prepare-visible-list value pat visible)
-                                           marker result clause))]
-         [_ body])]
-      [_ body]))
+       #:when (and (eq? (syntax-e op) 'match) (eq? (syntax-e marker) ':))
+       (plain (like body (list op (prepare value) marker result clause)))]
+      [_ (plain body)]))
 
   (define (compile-term s locals globals records [fuel 10000])
     (when (zero? fuel) (raise-syntax-error 'pre-pie "surface expansion budget exhausted" s))
@@ -393,23 +435,17 @@
       ids)
     ;; Elaborate a fixed telescope pattern to nested split with a checked
     ;; motive, independently of record/List spelling.
-    (define (emit-pattern shape value xs marker result body)
+    (define (emit-pattern shape value xs marker result body [anchor value])
       ;; An underscore is an irrefutable ignored binder, fresh per slot.
       (define actual-xs (map (lambda (x) (if (wildcard? x) (fresh x) x)) xs))
       (define-values (ids env) (bind actual-xs locals s))
       (define p0 (go value))
       (define body* (go body env))
-      (define-values (result* chosen)
-        (case (syntax-e marker)
-          [(:) (values (go result)
-                         (and (identifier? value)
-                              (or (local-ref value locals) (global-ref value globals))))]
-          [(#:motive)
-           (match (syntax->list result)
-             [(list (? identifier? whole) type)
-              (define-values (zs ez) (bind (list whole) locals s))
-              (values (go type ez) (car zs))]
-             [_ (raise-syntax-error 'pre-pie "expected #:motive (whole Type)" s result)])]))
+      (define result* (or (syntax-property result match-compiled-result) (go result)))
+      (define chosen
+        (and (identifier? anchor)
+             (not (syntax-property anchor fixed-null-origin))
+             (or (local-ref anchor locals) (global-ref anchor globals))))
       (define (subst t replacement)
         (if chosen (replace-identities t (list (cons chosen replacement))) t))
       (define (pack-prefix prefix tail)
@@ -432,7 +468,9 @@
            (like s (list 'split scrutinee (list whole motive)
                          (list (list head tail) branch)))]))
       (descend (as-record p0) '() ids))
-    (define (compile-match value marker result clause)
+    (define (compile-match raw-value marker result clause)
+      (define visible (or (syntax-property raw-value match-visible-origin) '()))
+      (define value (outer-expand raw-value (sub1 fuel)))
       (match (syntax->list clause)
         [(list pat body)
          (match (syntax->list pat)
@@ -449,22 +487,29 @@
                (emit-pattern (schema-shape r) value xs marker result body)]
               [(list-pattern? pat)
                (define vv (syntax->list value))
-               (define-values (plain ty)
-                 (cond
-                   [(and vv (= (length vv) 3) (eq? (syntax-e (car vv)) 'ann))
-                    (values (cadr vv) (caddr vv))]
-                   [(null? xs) (values value (like s (list #'pie-List)))]
-                   [else (raise-syntax-error 'pre-pie "List pattern needs visible List type (or ann scrutinee (List ...))" s value)]))
-               (match (syntax->list ty)
-                 [#f #:when (and (null? xs) (identifier? ty)
-                                 (free-identifier=? ty #'null-type) (not (local-ref ty locals)))
-                  (emit-pattern (go ty) plain xs marker result body)]
-                 [(cons (? identifier? list-op) types)
-                  #:when (and (free-identifier=? list-op #'pie-List) (not (local-ref list-op locals)))
-                  (unless (= (length xs) (length types))
+               (define saved (and (identifier? value) (local-ref value visible)))
+               (cond
+                 [saved
+                  (unless (= (length xs) (car saved))
                     (raise-syntax-error 'pre-pie "List pattern arity" s pat))
-                  (emit-pattern (go ty) plain xs marker result body)]
-                 [_ (raise-syntax-error 'pre-pie "List pattern requires a visible List shape" s ty)])]
+                  (emit-pattern (cdr saved) value xs marker result body)]
+                 [else
+                  (define-values (plain ty)
+                    (cond
+                      [(and vv (= (length vv) 3) (eq? (syntax-e (car vv)) 'ann))
+                       (values (cadr vv) (caddr vv))]
+                      [(null? xs) (values value (like s (list #'pie-List)))]
+                      [else (raise-syntax-error 'pre-pie "List pattern needs visible List type (or ann scrutinee (List ...))" s value)]))
+                  (match (syntax->list ty)
+                    [#f #:when (and (null? xs) (identifier? ty)
+                                    (free-identifier=? ty #'null-type) (not (local-ref ty locals)))
+                     (emit-pattern (go ty) plain xs marker result body value)]
+                    [(cons (? identifier? list-op) types)
+                     #:when (and (free-identifier=? list-op #'pie-List) (not (local-ref list-op locals)))
+                     (unless (= (length xs) (length types))
+                       (raise-syntax-error 'pre-pie "List pattern arity" s pat))
+                     (emit-pattern (go ty) plain xs marker result body value)]
+                    [_ (raise-syntax-error 'pre-pie "List pattern requires a visible List shape" s ty)])])]
               [else (raise-syntax-error 'pre-pie "unknown record/List constructor pattern" s ctor)])]
            [_ (raise-syntax-error 'pre-pie "expected record or List pattern" s pat)])]
         [_ (raise-syntax-error 'pre-pie "expected exactly one irrefutable pattern clause" s clause)]))
@@ -646,13 +691,16 @@
                                 (andmap (lambda (label) (assq label labels+vars)) labels))
                      (raise-syntax-error 'pre-pie "missing, unknown, or duplicate pattern field" s named))
                    (define xs (map (lambda (label) (cdr (assq label labels+vars))) labels))
-                   (emit-pattern shape value xs colon result body)]
+                   (emit-pattern shape (outer-expand value (sub1 fuel)) xs colon result body)]
                   [_ (raise-syntax-error 'pre-pie "malformed record operation" s)])]
                [(list 'match value clause)
-                (raise-syntax-error 'pre-pie "match needs an ordinary : Result or #:motive here (expected result not syntactically available)" s)]
+                (raise-syntax-error 'pre-pie "match needs an ordinary : Result here (expected result not syntactically available)" s)]
                [(list 'match value marker result clause)
-                #:when (memq (syntax-e marker) '(: #:motive))
+                #:when (eq? (syntax-e marker) ':)
                 (compile-match value marker result clause)]
+               [(list 'match _ marker _ _)
+                #:when (eq? (syntax-e marker) '#:motive)
+                (raise-syntax-error 'pre-pie "match no longer accepts #:motive; use : Result or explicit split" s)]
                [(list 'match _ ...)
                 (raise-syntax-error 'pre-pie "only one irrefutable record/List pattern clause supported" s)]
                [(list (? (lambda (n) (memq n (append specials '(Record make-record make-record/named get split-record with-record match))))))
@@ -661,7 +709,8 @@
                [(list 'ann e t)
                 ;; Only the same bounded visible-result adapter already
                 ;; used for declared bodies; never guess a general motive.
-                (like s (list 'ann (go (add-result-annotation e t)) (go t)))]
+                (define core (go t))
+                (like s (list 'ann (compile-expected e t core locals globals records (sub1 fuel)) core))]
                [(list* (? (lambda (n) (memq n '(Pair pack Id -> → ann)))) args)
                 (like s (cons op (map go args)))]
                [(list* (? (lambda (n) (memq n specials))) _)
@@ -810,7 +859,7 @@
                 (define-values (nn ignored) (bind (list name) '() f))
                 (define key (car nn))
                 (define ty* (compile-term #'ty '() globals records))
-                (define e* (compile-term (add-result-annotation body #'ty) '() globals records))
+                (define e* (compile-expected body #'ty ty* '() globals records))
                 (set! out (list* (like def (list (car pp) key e*)) (like f (list ': key ty*)) out))
                 (set! globals (cons (cons name key) globals))
                 (set! keys (cons key keys))
