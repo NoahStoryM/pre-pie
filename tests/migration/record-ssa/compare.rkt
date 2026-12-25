@@ -1,0 +1,16 @@
+#lang racket/base
+(require racket/list racket/port
+         (prefix-in c: "../../../private/check.rkt")
+         (only-in "../../../private/source-locals.rkt" call-with-source-locals)
+         (only-in "../../../private/normalize.rkt" call-with-budget)
+         "../../../elaborator.rkt")
+(define p (vector-ref (current-command-line-arguments) 0))
+(define fs (call-with-input-file p (lambda (in) (port->list (lambda (in) (read-syntax p in)) in))))
+(define-values (checked verified) (check-source/verified fs #:surface-locals? #t #:budget 100000000))
+(define-values (sig names)
+  (call-with-budget 100000000 (lambda () (call-with-source-locals #t (lambda () (c:elaborate fs))))))
+(define es (map (lambda (n) (c:lookup-declaration sig n)) (take-right names 2)))
+(unless (and (equal? (c:binding-type (car es)) (c:binding-type (cadr es)))
+             (equal? (c:binding-body (car es)) (c:binding-body (cadr es))))
+  (error 'compare "imported schema version / fresh let* differs"))
+(displayln "EXACT imported schema version = fresh let* (type/body)")

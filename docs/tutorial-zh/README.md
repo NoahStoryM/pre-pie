@@ -1,6 +1,6 @@
 # Pre-Pie 入门：用 Base 写数学程序
 
-面向熟悉 Racket / Typed Racket 的程序员。学习重点是**普通定义、类型依赖、证明和派生语法**，而不是实现细节。本教程使用已合入 master 的阶段一正式 collection，保留 [#61 的隔离 Base 原型](https://github.com/NoahStoryM/pre-pie/pull/61) 的数学语义与 [研究汇流基线](https://github.com/NoahStoryM/pre-pie/tree/0b2051ecc0fd0459f1b114385de3bb2db1c1031e/docs/tutorial-zh-base-candidate) 的已验收内容，并新增普通数学库。它承接 [#45 的冻结中文教程（旧版，完整历史）](https://github.com/NoahStoryM/pre-pie/tree/0ee1e3ae10d9acd60398ae2879a82ba3aee09486/docs/tutorial-zh)。**本文档描述当前 checkout，局部绑定迁移基于冻结 master [50afdf21](https://github.com/NoahStoryM/pre-pie/tree/50afdf2102c4c07f3cc747b56932c8f5b83a59e1)；[Base #70](https://github.com/NoahStoryM/pre-pie/pull/70) 后的 [显式积接口 #73](https://github.com/NoahStoryM/pre-pie/pull/73)、[match #76](https://github.com/NoahStoryM/pre-pie/pull/76) 和 [原生模块 #77](https://github.com/NoahStoryM/pre-pie/pull/77) 及 [Type0 #79](https://github.com/NoahStoryM/pre-pie/pull/79) 已合入，局部绑定来自 [#80](https://github.com/NoahStoryM/pre-pie/issues/80) 的独立迁移，不表示草稿已合入或发版。** [#70 历史基线 3916adc1](https://github.com/NoahStoryM/pre-pie/tree/3916adc1c7f027d84437109aa04dd3696c3d814a) 保留。
+面向熟悉 Racket / Typed Racket 的程序员。学习重点是**普通定义、类型依赖、证明和派生语法**，而不是实现细节。本教程使用已合入 master 的阶段一正式 collection，保留 [#61 的隔离 Base 原型](https://github.com/NoahStoryM/pre-pie/pull/61) 的数学语义与 [研究汇流基线](https://github.com/NoahStoryM/pre-pie/tree/0b2051ecc0fd0459f1b114385de3bb2db1c1031e/docs/tutorial-zh-base-candidate) 的已验收内容，并新增普通数学库。它承接 [#45 的冻结中文教程（旧版，完整历史）](https://github.com/NoahStoryM/pre-pie/tree/0ee1e3ae10d9acd60398ae2879a82ba3aee09486/docs/tutorial-zh)。**本文档描述当前 checkout，局部版本迁移基于已合并局部绑定 #87 的 master [a45c1b61](https://github.com/NoahStoryM/pre-pie/tree/a45c1b61af1f9dcbc70c9254fb143174a75c5829)；[Base #70](https://github.com/NoahStoryM/pre-pie/pull/70) 后的 [显式积接口 #73](https://github.com/NoahStoryM/pre-pie/pull/73)、[match #76](https://github.com/NoahStoryM/pre-pie/pull/76) 和 [原生模块 #77](https://github.com/NoahStoryM/pre-pie/pull/77) 及 [Type0 #79](https://github.com/NoahStoryM/pre-pie/pull/79) 已合入，局部绑定来自 [#80](https://github.com/NoahStoryM/pre-pie/issues/80) 的独立迁移。局部 set! 来自 [#86](https://github.com/NoahStoryM/pre-pie/pull/86) 的研究并按最新裁决迁移；当前整合候选同时包含 [#89](https://github.com/NoahStoryM/pre-pie/pull/89) 的跨模块结构 schema 与 [#90](https://github.com/NoahStoryM/pre-pie/pull/90) 的局部版本；不表示这些迁移草稿已合入或发版。** [#70 历史基线 3916adc1](https://github.com/NoahStoryM/pre-pie/tree/3916adc1c7f027d84437109aa04dd3696c3d814a) 保留。
 
 ## 0. 运行和阅读方式
 
@@ -108,6 +108,31 @@ python3 docs/tutorial-zh/run.py --recheck
 
 例如 `(λ (x x) x)` 与 `(λ (x) (λ (x) x))` 的 scoped Core 相同；最内层的 x 被引用。Π/Σ 的同组域类型依次处于之前参数的作用域。旧模式/record 字段的重名限制以及同块内部普通 define 的重名限制不变。见反例 21–25。局部 `match-define` 本身仍是旧抽象解构，字段不自动变成具体投影；例如从一个装有 Word 的 Marked 中解出的抽象 A 与 x 仍按字段依赖检查。
 
+
+### 1.2 对局部名称创建新版本：set!
+
+完整文件：[09-local-versions.rkt](examples/09-local-versions.rkt)。
+
+```racket
+(define (steps [a : Word] [f : (-> Word Word)] [g : (-> Word Word)]) : Word
+  (define x a)
+  (set! x (f x))
+  (set! x (g x))
+  x)
+```
+
+等价于用新鲜的 x0、x1、x2 写 `let*`，不是把旧 x 存储位置改写。每个 RHS 都使用当时可见的旧版本，新版本允许改变类型；此前建立的函数闭包、依赖类型和证明仍引用旧版本。需要类型标注时写 `(set! x (ann e T))`，不支持 `(set! x : T e)`。
+
+```racket
+(define (type-change [w : Word]) : Word
+  (define x Word)
+  (set! x (ann w x))
+  x)
+```
+
+上例旧 x 是 Word 类型，新 x 是 w；ann 的完整判断仍在旧环境中检查。set! 仅用于同一正文块先前普通 define 创建的仍可见具名绑定；参数、let/let* 绑定、模式字段、匿名、顶层和外块名称不能重绑。末尾必须有表达式。不是 Racket 的赋值、Void 或运行时 Store。见反例 26–28。
+
+
 ## 2. Pair、Null 和定长异构 List
 
 完整文件：[02-products.rkt](examples/02-products.rkt)。
@@ -187,7 +212,7 @@ python3 docs/tutorial-zh/run.py --recheck
 - `marked` 是构造器，`Marked` 是结构性类型名；`#:type-name` 必须明确写出且与构造器不同，不靠大小写猜测。实际类型是 `(Σ ([A : Type0] [x : A] [proof : (= A x x)]) Null)`。
 - `marked-A`、`marked-x`、`marked-proof` 是普通透明的 checked 函数，后两个结果类型依赖前面的投影。`(marked Word)` 可部分应用；它们也能作为普通参数。
 - 字段共享一个依赖环境。模式将已有证据取出，不需要 programmer 手写层层 split。空记录就是 Null，单字段记录仍有 Null 尾端。两个记录若同顺序的字段类型在对应绑定下定义相等，则其结构类型可转换；标签不赋予名义身份。
-- Marked 含有 A : Type0，是大类型，不可写为 `(: Marked Type0)`。这里类型名是局部结构 schema；名义 `struct` 仍待研究。
+- Marked 含有 A : Type0，是大类型，不可写为 `(: Marked Type0)`。这里类型名是可独立导出的结构 schema；名义 `struct` 仍待研究。
 
 **何时需要更多标注？** 直接注解且可见签名足够时，省略返回类型标注就像上面的 certificate。当前自动推断范围有限；例如 `(: read-carrier (Π ([p : Marked]) Type0))` 与 `(define (read-carrier q) ...)` 的参数名字不同，写 `(match q : Type0 [(marked A x proof) A])` 即可。宏展开后的变量匹配按该变量的词法绑定身份抽象返回类型；一般表达式（包括显式 ann）采用常值族。需要依赖一般表达式，可以先给它一个透明局部名字：
 
@@ -230,7 +255,17 @@ python3 docs/tutorial-zh/run.py --recheck
 
 完整文件：[provider](examples/05-provider.rkt)、[facade](examples/05-facade.rkt)、[client](examples/05-client.rkt)。
 
-Racket 的 `require/provide` 管理原生绑定；数学源码默认自动识别经由原生绑定引用的数学定义。例如 provider 的生成构造器/投影都是普通函数，可导出和重命名；当前**不能直接导出 Record schema 本身**，客户端可用结构等价的本地 schema 或显式 Σ 类型。重命名保留已检查的来源身份，不按拼写猜类型。
+Racket 的 `require/provide` 管理原生绑定；数学源码默认自动识别经由原生绑定引用的数学定义。provider 的类型名 `Marked`、普通生成构造器 `marked`、投影分别可用 provide 导出，互不强制。只导出类型名就能使用其结构类型，但不能直接引用未导出的构造器模式；只导出构造器，则可以调用它、按其词法身份匹配。重命名和前缀、重导出保留来源身份，不靠拼写猜类型。结构等价的本地 schema 或显式 Σ 仍可互用，并不产生名义类型。
+
+在三个实际文件中，provider 导出 `Marked` 与 `marked`，facade 将二者分别重命名为 `PublicMarked` 和 `public-marked`，客户端可以直接写：
+
+```racket
+(define (read-imported [p : PublicMarked])
+  : (= (marked-A p) (marked-x p) (marked-x p))
+  (match p [(public-marked A x proof) proof]))
+```
+
+[09-schema-export.rkt](examples/09-schema-export.rkt) 则只公开类型名。schema 被引用时仍需检查完整 G1 提供者闭包；不引入逐声明裁剪 (G2)，也不制造额外数学公理。
 
 透明 `define` 可以在正规化时展开；`define-opaque` 先完整检查正文，之后本模块和客户端都不能通过 δ 展开正文，只能依据其类型和身份使用它。provider 的例子：
 
@@ -294,8 +329,9 @@ Racket 的 `require/provide` 管理原生绑定；数学源码默认自动识别
 | 02、03、05、06、07 | 不能凭 refl 证明任意等式、使用私有证明入口、揭开 opaque 或假设 η |
 | 08、09、10 | 零元 λ 不是 thunk，pack 必须有预期类型，List 模式不能忽略错误尾端 |
 | 12、13 | type-name 必须明确，依赖字段证据必须符合类型 |
-| 14、15、16、17 | 当前表层限制：一般 motive 推断、schema 导出、无显式标注的顶层定义、名义 Struct |
+| 14、16、17 | 当前表层限制：一般 motive 推断、无显式标注的顶层定义、名义 Struct（旧 15 schema 导出已转为正例 09） |
 | 18、19、20 | Null 收缩不是判断 η；普通小类型库不接受大载体；积的同构不是类型定义相等 |
+| 26、27、28 | set! 不重绑参数、不接受内联冒号标注、旧 proof 不自动迁移到新值 |
 
 检查器报错位置仍关联源码；内部规范名可能出现在诊断。**预算耗尽表示没有得到判断，不是数学反例。** 教程 runner 不把预算耗尽当作预期类型拒绝。
 

@@ -16,7 +16,8 @@ ARGS = PARSER.parse_args()
 POS = [HERE/"examples"/name for name in [
     "01-functions.rkt", "02-products.rkt", "03-records.rkt",
     "04-equality.rkt", "05-provider.rkt", "05-facade.rkt", "05-client.rkt",
-    "06-math-library.rkt", "07-typed-lambda.rkt", "08-local-bindings.rkt", "ctp/endomorphisms.rkt", "ctp/client.rkt",
+    "06-math-library.rkt", "07-typed-lambda.rkt", "08-local-bindings.rkt",
+    "09-local-versions.rkt", "09-schema-export.rkt", "ctp/endomorphisms.rkt", "ctp/client.rkt",
 ]]
 NEG = {
     "01-universe.rkt": "Type0 is a large type, not an inhabitant of Type0",
@@ -33,7 +34,6 @@ NEG = {
     "12-type-name.rkt": "#:type-name Type",
     "13-wrong-proof.rkt": "type mismatch",
     "14-motive-limit.rkt": "expected result not syntactically available",
-    "15-schema-export.rkt": "provided identifier is not defined or required",
     "16-untyped-definition-limit.rkt": "expected record or annotated definition",
     "17-struct-limit.rkt": "expected record or annotated definition",
     "18-unit-eta.rkt": "type mismatch",
@@ -44,6 +44,9 @@ NEG = {
     "23-local-duplicate.rkt": "duplicate local definition in the same body block",
     "24-local-unused.rkt": "type mismatch",
     "25-local-large-formation.rkt": "large type is not an inhabitant of Type0",
+    "26-set-parameter.rkt": "set! target must be a named local definition earlier in this body",
+    "27-set-inline.rkt": "expected (set! name rhs)",
+    "28-set-old-proof.rkt": "type mismatch",
 }
 
 with tempfile.TemporaryDirectory(prefix="prepie-tutorial-stage1-") as td:

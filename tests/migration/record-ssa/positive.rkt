@@ -1,0 +1,26 @@
+#lang pre-pie
+(require (prefix-in r: "facade.rkt"))
+(define (kept-owner [q : r:API] [a : Word] [b : Word]) : Word
+  (define x a)
+  (match-define (r:assemble T y p) q)
+  (r:next x b)
+  x)
+(define-syntax-rule (extract-hidden q)
+  (match-define (r:assemble T x proof) q))
+(define (hygienic-owner [q : r:API] [a : Word] [b : Word]) : Word
+  (define x a)
+  (extract-hidden q)
+  (r:advance x b)
+  x)
+(define (old-closure [a : Word] [b : Word]) : (= Word a a)
+  (define x a)
+  (define (old [_ : Word]) : Word x)
+  (r:next x (r:sealed b))
+  (define q : r:API x)
+  (match-define (r:assemble T y p) q)
+  (refl Word (old b)))
+(define (after-pattern-definition [q : r:API] [a : Word]) : Word
+  (match-define (r:assemble T x p) q)
+  (define x a)
+  (r:next x a)
+  x)

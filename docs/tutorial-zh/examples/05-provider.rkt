@@ -1,5 +1,5 @@
 #lang pre-pie
-(provide Exposed Hidden select retain marked marked-A marked-x marked-proof token-A token-x token-proof)
+(provide Exposed Hidden select retain Marked marked marked-A marked-x marked-proof token-A token-x token-proof)
 (: Anchor Type0)
 (define Anchor (-> Word Word))
 (: Exposed Type0)

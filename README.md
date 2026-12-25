@@ -102,8 +102,9 @@ type and identity. Ascription is a checking aid erased before core reduction.
 Base exposes the core pack/split rules directly and derives arrows and
 automatic currying, explicitly typed anonymous lambdas, explicitly typed
 nested function headers, inline or ascribed variable definitions, and
-nonrecursive transparent local let/let*/internal definitions from
-the same ordinary source checking path, Pair/Pairof,
+nonrecursive transparent local let/let*/internal definitions and sequential
+local set! (fresh checked binding versions, not mutation) from the same ordinary
+source checking path, Pair/Pairof,
 first-class explicit small-product cons/car/cdr and dependent
 cons*/car*/cdr*, the contractible Null/null,
 finite List*/List and dependent list*/list, anonymous `_` binders,
@@ -115,7 +116,11 @@ introduction form is not exported. These conveniences do not add mathematical
 rules. There is no implicit η, equality reflection, function extensionality,
 proof irrelevance, UIP, or additional universe level.
 
-Racket's native require/provide, rename/re-export and hygienic
+Racket's native require/provide independently export structural Record type
+schemas, ordinary constructors/accessors and other checked definitions. Record
+patterns follow the constructor's lexical identity across rename/prefix/re-export;
+the type name is structural, not nominal or a new universe inhabitant.
+Native module bindings and hygienic
 `define-syntax-rule`/`define-syntax` provide the present surface abstraction;
 `for-syntax` retains Racket's phase semantics. The language
 does not yet have a general module-signature calculus, nominal records,
