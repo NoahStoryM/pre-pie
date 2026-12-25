@@ -23,7 +23,7 @@
 | 架构、ctp、依赖记录、Null 尾、Base | #50 e4381123 → #54 6be253f5 → #56 1bf0d5d2 → #59 1ce439cb → #61 eb69925f |
 | 独立核心、证据与精准投影 | #53 4e183cd8 → #55 03cf0e08 → #58 d74fd518 |
 | 研究汇流与正式迁移 | #62 0b2051ec；#64 6272178a → master ee943e7c |
-| 带类型 λ、依赖构造 | #66 6614d2ae；#69 1f856548；#70 410b6bd3 → master 3916adc1；#65/#67 let 与立即应用特化仍为独立研究 |
+| 带类型 λ、依赖构造 | #66 6614d2ae；#69 1f856548；#70 410b6bd3 → master 3916adc1；#65/#67 研究证据保留，#80 的透明局部绑定独立迁移，立即应用特化另议 |
 | 旧文档 | #45 0ee1e3ae；#48 85085d5f |
 
 前两条研究线的 tip 都是 0b2051ec 的祖先。#64 只迁移已验收内容；
@@ -43,7 +43,7 @@
 | [#63](https://github.com/NoahStoryM/pre-pie/issues/63) | 已关闭：已裁决的构造分工由 #70 正式迁移，不表示 typeof 已实现。 |
 | [#66](https://github.com/NoahStoryM/pre-pie/pull/66) | 已关闭（superseded，未直接合并）。保留 [research/typed-lambda-65](https://github.com/NoahStoryM/pre-pie/tree/research/typed-lambda-65)，最终诊断修复提交 `4158d026` 不是 #70 的祖先；#70 继承 `6614d2ae`，并重新纳入及验证了诊断修复。 |
 | [#68](https://github.com/NoahStoryM/pre-pie/pull/68)、[#69](https://github.com/NoahStoryM/pre-pie/pull/69) | 已关闭（superseded，未直接合并）。均从 `2529ea51` 独立研究，#69 使用 #68 精确补丁作为实验输入。保留 [#68 研究分支](https://github.com/NoahStoryM/pre-pie/tree/research/63-typed-telescope) `0f12a3a1` 与 [#69 研究分支](https://github.com/NoahStoryM/pre-pie/tree/research/63-liststar-family-cons) `1f856548`。 |
-| [#65](https://github.com/NoahStoryM/pre-pie/issues/65)、[#67](https://github.com/NoahStoryM/pre-pie/pull/67) | #65 保持开放；#67 为冻结的开放研究草稿，依赖 [独立基线](https://github.com/NoahStoryM/pre-pie/tree/research/65-isolated-base-6614d2ae) `6614d2ae`，不以已合并的新 master 重写实验。保留 [研究分支](https://github.com/NoahStoryM/pre-pie/tree/research/65-isolated-semantics) `9e0f921a`。透明 let、直接应用特化等仍未裁决，不合并。 |
+| [#65](https://github.com/NoahStoryM/pre-pie/issues/65)、[#67](https://github.com/NoahStoryM/pre-pie/pull/67) | #65 保持开放；#67 为冻结的开放研究草稿，依赖 [独立基线](https://github.com/NoahStoryM/pre-pie/tree/research/65-isolated-base-6614d2ae) `6614d2ae`，不以已合并的新 master 重写实验。保留 [研究分支](https://github.com/NoahStoryM/pre-pie/tree/research/65-isolated-semantics) `9e0f921a`。透明局部定义由 #80/#83 独立验收与新迁移裁决；直接应用特化仍另议，旧 #67 不合并。 |
 
 上述旧分支继续保留。当前先以正式语言为学习和写程序的基线；以下候选仅作为研究索引，
 **不在学习阶段自动启动研究或实施新特性**，等待维护者后续裁决。
@@ -56,8 +56,8 @@
    typeof 查询。最小反例：一个语法宏可以从 `(ann Word Word)` 取出 Word 而不检查错误正文；
    受检 typeof 不可将这当合法类型查询。没有预期类型的 λ、Σ 引入不能
    只凭元数决定类型；大类型形成不能偷渡为 Type0（核心 U）的居民。
-   [#65](https://github.com/NoahStoryM/pre-pie/issues/65) 的透明 let 与直接应用特化、
-   普通同组重名仍保留独立裁决；`_` 匿名位置与 list 前缀顺序遮蔽的已裁决规则不外推。
+   [#80](https://github.com/NoahStoryM/pre-pie/issues/80) 的透明非递归 let/let*/内部定义已有裁决，[#83](https://github.com/NoahStoryM/pre-pie/pull/83) 保留隔离原型；当前开发迁移见[边界与验收](../research/80-local-bindings/README.md)，未直接合并研究。
+   [#65](https://github.com/NoahStoryM/pre-pie/issues/65) 的立即应用特化仍保留独立裁决；普通 λ/Π/Σ/let/let* 同组重名已由最新裁决允许按顺序遮蔽；`_` 匿名位置与 list 前缀顺序遮蔽的已裁决规则不外推。
    先明确数学语义、作用域和可判定的保守拒绝边界，优先普通定义与 Racket 派生；
    不引入 Kernel typeof 或其他未批准功能。
 2. **模块和宏的抽象屏障。** 在现有 require/provide、rename/re-export、

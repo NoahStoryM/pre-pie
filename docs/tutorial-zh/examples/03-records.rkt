@@ -18,8 +18,17 @@
 (: mark-word (Π ([x : Word]) (-> (= Word x x) Marked)))
 (define mark-word (marked Word))
 
-; Name an expression through an ordinary typed function for dependency.
+; Transparent local bindings name an expression for dependency.
 (define (from-expression [w : Word]) : (= Word w w)
+  (let ([q : Marked (mark-word w (refl Word w))])
+    : (= (marked-A q) (marked-x q) (marked-x q))
+    (match q [(marked A x proof) proof])))
+(define (from-local [w : Word]) : (= Word w w)
+  (define q : Marked (mark-word w (refl Word w)))
+  (match q : (= (marked-A q) (marked-x q) (marked-x q))
+    [(marked A x proof) proof]))
+; The old ordinary typed abstraction is still available.
+(define (from-expression-lambda [w : Word]) : (= Word w w)
   ((λ ([q : Marked]) : (= (marked-A q) (marked-x q) (marked-x q))
      (match q [(marked A x proof) proof]))
    (mark-word w (refl Word w))))

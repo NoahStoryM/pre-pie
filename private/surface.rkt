@@ -1,5 +1,6 @@
 #lang racket/base
 (require racket/list racket/string
+         (only-in racket/base [let host-racket-let] [let* host-racket-let*])
          (only-in "../elaborator.rkt" check-source verify-source
                   exn:fail:pre-pie? exn:fail:pre-pie-source)
          (only-in "check.rkt" exn:fail:pre-pie)
@@ -29,6 +30,7 @@
                      [kw-with-record with-record]
                      [kw-match match]
                      [kw-match-define match-define]
+                     [kw-let let] [kw-let* let*]
                      [kw-record record]
                      [kw-define define]
                      [kw-opaque define-opaque]
@@ -92,7 +94,7 @@
   (define all (collect next))
   (define source
     (with-handlers ([exn:fail:pre-pie? surface-source-error])
-      (check-source all #:budget 100000000)))
+      (check-source all #:budget 100000000 #:surface-locals? #t)))
   (when (equal? (getenv "PREPIE_VERIFY_SOURCE") "1")
     (verify-source source #:producer-budget 100000000 #:verification-budget 100000000 #:comparison-budget 100000000)
     (when (equal? (getenv "PREPIE_PRINT_EXPANSION") "1")
@@ -165,6 +167,8 @@
                (cons #'kw-with-record 'with-record)
                (cons #'kw-match 'match)
                (cons #'kw-match-define 'match-define)
+               (cons #'kw-let 'let) (cons #'kw-let* 'let*)
+               (cons #'kw-local-sequence 'local-sequence)
                (cons #'kw-record 'record)
                (cons #'kw-define 'define)
                (cons #'kw-opaque 'define-opaque)
@@ -198,6 +202,11 @@
 (define-syntax kw-with-record (math-syntax 'with-record))
 (define-syntax kw-match (math-syntax 'match))
 (define-syntax kw-match-define (math-syntax 'match-define))
+(define-syntax kw-let (math-syntax 'let))
+(define-syntax kw-let* (math-syntax 'let*))
+;; Private surface bridge: actual syntax children carry unavailable
+;; lexical identities through native macro scopes. Never a public keyword.
+(define-syntax kw-local-sequence (math-syntax 'local-sequence))
 (define-syntax kw-record (math-syntax 'record))
 (define-syntax kw-define (math-syntax 'define))
 (define-syntax kw-opaque (math-syntax 'define-opaque))
@@ -306,7 +315,7 @@
           [(free-identifier=? op #'pie-list*) 'explicit]
           [else #f]))
   (define atoms '(U Word))
-  (define specials '(Pi Sigma lambda J split Pair pack Id = -> ann))
+  (define specials '(Pi Sigma lambda J split Pair pack Id = -> ann let let*))
   (define (like s d) (datum->syntax s d s s))
   (define (fresh s) (like s (gensym (syntax-e s))))
   (define (local-ref x env)
@@ -318,18 +327,23 @@
   (define (bind ids env at)
     (unless (and (andmap identifier? ids)
                  (not (check-duplicates ids bound-identifier=?))
-                 (not (ormap (lambda (x) (or (eq? (keyword x) ':) (memq (syntax-e x) '(_ #%refl imports)))) ids)))
+                 (not (ormap (lambda (x) (or (eq? (keyword x) ':) (memq (syntax-e x) '(_ #%refl #%local-definitions imports)))) ids)))
       (raise-syntax-error 'pre-pie "invalid or duplicate mathematical binders" at))
     (define fresh-ids (map fresh ids))
     (values fresh-ids (append (map cons ids fresh-ids) env)))
-  ;; Every `_` occupies a real slot but offers no source name to resolve.
-  ;; Other binders retain the existing duplicate policy.
+  ;; Curried abstraction/local binding is a sequence of unary binders.
+  ;; The same spelling may occur again; each slot is fresh and the latest
+  ;; lexical identity wins. Pattern/record/motive groups still use bind.
+  (define (extend-abstract x id env)
+    (if (wildcard? x) env (cons (cons x id) env)))
   (define (abstract-bind ids env at)
-    (define actual (map (lambda (x) (if (wildcard? x) (fresh x) x)) ids))
-    (define-values (fresh-ids _) (bind actual env at))
-    (define mappings
-      (for/list ([x ids] [id fresh-ids] #:unless (wildcard? x)) (cons x id)))
-    (values fresh-ids (append mappings env)))
+    (define-values (rev inner)
+      (for/fold ([rev '()] [scope env]) ([x ids])
+        (define actual (if (wildcard? x) (fresh x) x))
+        (define-values (one _) (bind (list actual) '() at))
+        (define id (car one))
+        (values (cons id rev) (extend-abstract x id scope))))
+    (values (reverse rev) inner))
   (define (groups s at [core? #f])
     (define fs (syntax->list s))
     (unless fs (raise-syntax-error 'pre-pie "expected a proper telescope" at s))
@@ -372,50 +386,136 @@
     (like stx (list 'car
                  (for/fold ([p value]) ([_ (in-range index)])
                    (like stx (list 'cdr p))))))
-  ;; Only body sequencing consisting of match-define and a final term is
-  ;; supported; lower it to ordinary match before checked elaboration.
+  ;; Body definitions are explicitly sequential, nonrecursive. Keep the
+  ;; historical match-define -> match path and insert each ordinary
+  ;; definition as one transparent let*. A leading signature is adjacent.
+  ;; Each independent body block tracks ordinary local definitions only.
+  ;; Pattern definitions retain their historical abstract split scopes.
+  (define current-unavailable-locals (make-parameter '()))
+  (define macro-source-origin (gensym 'macro-source-origin))
   (define (sequence-body forms at [shadowed '()])
+    (define-values (body ignored) (sequence-body/internal forms at shadowed '()))
+    body)
+  ;; Return both lowered body and future binding identities. Processing in
+  ;; source order is essential: expand each leading macro only once, with
+  ;; shadowing from earlier definitions, before recording its actual names.
+  (define (sequence-body/internal forms at shadowed seen)
     (define (extend pat)
       (match (syntax->list pat)
         [(cons _ xs) (append (filter (lambda (x) (and (identifier? x) (not (wildcard? x)))) xs)
                              shadowed)]
         [_ shadowed]))
-    (define (actual-directive? op)
-      (and (eq? (keyword op) 'match-define)
-           (not (mentions-any? op shadowed))))
+    (define (actual? op tag)
+      (and (eq? (keyword op) tag) (not (mentions-any? op shadowed))))
+    (define (rest-binding name rhs rest [ty #f])
+      (when (and (not (wildcard? name)) (mentions-any? name seen))
+        (raise-syntax-error 'pre-pie "duplicate local definition in the same body block" name))
+      (define seen* (if (wildcard? name) seen (cons name seen)))
+      (define b (if ty (list name #'kw-colon ty rhs) (list name rhs)))
+      (define-values (tail later)
+        (sequence-body/internal rest at (cons name shadowed) seen*))
+      (define pending (if (wildcard? name) later (cons name later)))
+      (values (like at (list #'kw-local-sequence pending (list b) tail))
+              pending))
+    (define (definition f rest [signature #f] [signed-name #f])
+      (match (syntax->list f)
+        [(list op header colon ty bodies ...)
+         #:when (and (actual? op 'define) (eq? (keyword colon) ':) (not signature))
+         (cond [(identifier? header)
+                (unless (= (length bodies) 1)
+                  (raise-syntax-error 'pre-pie "annotated local variable definition needs one expression" f))
+                (rest-binding header (car bodies) rest ty)]
+               [else
+                (define-values (name gs) (typed-head header f))
+                (rest-binding name (typed-abstraction-ascription f gs ty bodies shadowed) rest)])]
+        [(list op header bodies ...)
+         #:when (actual? op 'define)
+         (define-values (name rhs)
+           (cond [(identifier? header)
+                  (unless (= (length bodies) 1)
+                    (raise-syntax-error 'pre-pie "local variable definition needs one expression" f))
+                  (values header (car bodies))]
+                 [else
+                  (match (syntax->list header)
+                    [(cons (? identifier? name) args)
+                     (unless (and signature (andmap identifier? args))
+                       (raise-syntax-error 'pre-pie "local function head needs typed parameters and result or a prior signature" f header))
+                     (values name (like f (list #'kw-lambda args (sequence-body bodies f (append args shadowed)))))]
+                    [_ (raise-syntax-error 'pre-pie "bad local function header" f header)])]))
+         (when (and signed-name (not (bound-identifier=? name signed-name)))
+           (raise-syntax-error 'pre-pie "local definition name does not match signature" f))
+         (rest-binding name rhs rest signature)]
+        [_ (raise-syntax-error 'pre-pie "local signature must be followed by its definition" f)]))
+    ;; Native macros may reveal a leading definition; expand only the
+    ;; leading form, at most once per transformer step. Final expressions
+    ;; continue through the ordinary term/expected compiler instead.
+    (define (expand-leading f fuel)
+      (when (zero? fuel) (raise-syntax-error 'pre-pie "surface expansion budget exhausted" f))
+      (match (syntax->list f)
+        [(cons (? identifier? op) _)
+         (define tr (and (not (mentions-any? op shadowed)) (not (keyword op))
+                         (not (list-mode op)) (binding-value op)))
+         (if (and (procedure? tr) (not (math-binding? tr)))
+             (expand-leading (syntax-local-apply-transformer tr op 'expression #f f) (sub1 fuel))
+             f)]
+        [_ f]))
+    (when (and (pair? forms) (pair? (cdr forms)))
+      (set! forms (cons (expand-leading (car forms) 10000) (cdr forms))))
     (cond [(null? forms) (raise-syntax-error 'pre-pie "definition has no body" at)]
-          [(null? (cdr forms)) (car forms)]
+          [(null? (cdr forms))
+           (define f (car forms))
+           (when (and (pair? (syntax-e f))
+                      (let ([xs (syntax->list f)])
+                        (and xs (pair? xs) (memq (keyword (car xs)) '(define : match-define))
+                             (not (mentions-any? (car xs) shadowed)))))
+             (raise-syntax-error 'pre-pie "local definitions need a final result" at f))
+           (values f '())]
           [else
            (match (syntax->list (car forms))
              [(list op pat value)
-              #:when (actual-directive? op)
-              (like at (list #'kw-match value (list pat (sequence-body (cdr forms) at (extend pat)))))]
+              #:when (actual? op 'match-define)
+              (define-values (tail later)
+                (sequence-body/internal (cdr forms) at (extend pat) seen))
+              (values (like at (list #'kw-match value (list pat tail)))
+                      later)]
              [(list op pat value colon result)
-              #:when (and (actual-directive? op) (eq? (keyword colon) ':))
-              (like at (list #'kw-match value #'kw-colon result
-                             (list pat (sequence-body (cdr forms) at (extend pat)))))]
-             [_ (raise-syntax-error 'pre-pie "only leading match-define forms and one result are supported" at (car forms))])]))
+              #:when (and (actual? op 'match-define) (eq? (keyword colon) ':))
+              (define-values (tail later)
+                (sequence-body/internal (cdr forms) at (extend pat) seen))
+              (values (like at (list #'kw-match value #'kw-colon result (list pat tail)))
+                      later)]
+             [(list op (? identifier? name) type)
+              #:when (actual? op ':)
+              (when (wildcard? name)
+                (raise-syntax-error 'pre-pie "anonymous local binding cannot have an independent signature" name))
+              (unless (pair? (cddr forms))
+                (raise-syntax-error 'pre-pie "local signature/definition need a final result" at (car forms)))
+              (definition (expand-leading (cadr forms) 10000) (cddr forms) type name)]
+             [(list op _ ...)
+              #:when (actual? op 'define)
+              (definition (car forms) (cdr forms))]
+             [_ (raise-syntax-error 'pre-pie "only leading match-define forms, local define/signature forms and one result are supported" at (car forms))])]))
   ;; Every explicitly typed lambda becomes the ordinary source ascription
   ;; of an untyped lambda. Its telescope is shared *as syntax*: during
   ;; compilation the Pi and lambda binders acquire independent fresh
   ;; identities, with the same lexical origins and the same scopes.
-  (define (typed-abstraction-ascription where gs result bodies)
+  (define (typed-abstraction-ascription where gs result bodies [shadowed '()])
     ;; Preserve each separate group and its lexical scopes. Flattening
     ;; nested heads would reject a legitimate shadow or change which
     ;; earlier binder a domain refers to.
     (define-values (untyped type)
-      (for/fold ([e (sequence-body bodies where (append-map (lambda (g) (map car (groups g where))) gs))] [t result])
+      (for/fold ([e (sequence-body bodies where (append (append-map (lambda (g) (map car (groups g where))) gs) shadowed))] [t result])
                 ([g (in-list (reverse gs))])
         (define fields (groups g where))
         (values (like where (list #'kw-lambda (map car fields) e))
                 (like where (list #'kw-pi g t)))))
     (like where (list #'kw-ann untyped type)))
-  (define (typed-lambda-ascription expr)
+  (define (typed-lambda-ascription expr [shadowed '()])
     (match (syntax->list expr)
       [(list op gs colon result bodies ...)
        #:when (and (eq? (keyword op) 'lambda)
                    (eq? (keyword colon) ':))
-       (typed-abstraction-ascription expr (list gs) result bodies)]
+       (typed-abstraction-ascription expr (list gs) result bodies shadowed)]
       [_ #f]))
   ;; Recursively decompose only explicitly typed function headers. The
   ;; innermost named head contributes the first parameter group.
@@ -490,6 +590,10 @@
   ;; re-expanded when adapting a match to a previously compiled signature.
   (define match-visible-origin (gensym 'match-visible-origin))
   (define match-compiled-result (gensym 'match-compiled-result))
+  (define (extend-visible x shape visible)
+    (if (wildcard? x) visible
+        (let ([outer (filter (lambda (p) (not (mentions-any? (car p) (list x)))) visible)])
+          (if shape (cons (cons x shape) outer) outer))))
   (define (visible-list-shape raw core shadowing)
     (match (syntax->list raw)
       [(cons (? identifier? op) ts)
@@ -501,6 +605,81 @@
                       (not (mentions-any? raw shadowing)))
        (cons 0 core)]
       [_ #f]))
+  ;; Resolve native locals before elaboration. Keep names as fresh canonical
+  ;; identities until match/list* have consumed them; only the checked
+  ;; source elaborator substitutes values. No textual macro substitution.
+  (define (compile-local s locals globals records fuel visible
+                         [expected-raw #f] [expected-core #f])
+    (define parts (syntax->list s))
+    (define op (car parts))
+    (define sequence? (eq? (keyword op) 'local-sequence))
+    (unless (>= (length parts) (if sequence? 4 3))
+      (raise-syntax-error 'pre-pie "let needs binding group and body" s))
+    (define pending-block (if sequence? (syntax->list (cadr parts)) '()))
+    (unless (and pending-block (andmap identifier? pending-block))
+      (raise-syntax-error 'pre-pie "invalid private local binding metadata" s))
+    (define args (if sequence? (cddr parts) (cdr parts)))
+    (define group (or (syntax->list (car args))
+                      (raise-syntax-error 'pre-pie "expected a proper local binding group" s (car args))))
+    (define entries
+      (for/list ([b group])
+        (match (syntax->list b)
+          [(list (? identifier? x) e) (list x #f e)]
+          [(list (? identifier? x) colon t e)
+           #:when (eq? (keyword colon) ':) (list x t e)]
+          [_ (raise-syntax-error 'pre-pie "expected [name rhs] or [name : type rhs]" s b)])))
+    (define rest (cdr args))
+    (define annotated? (and (pair? rest) (eq? (keyword (car rest)) ':)))
+    (when (and annotated? (< (length rest) 3))
+      (raise-syntax-error 'pre-pie "let result annotation needs a body" s))
+    (define raw-result (if annotated? (cadr rest) expected-raw))
+    (define bodies (if annotated? (cddr rest) rest))
+    (define (finish env vis)
+      (define body (sequence-body bodies s (map car env)))
+      (cond [annotated?
+             (define ty (compile-term raw-result env globals records (sub1 fuel)))
+             (like s (list 'ann (compile-expected body raw-result ty env globals records (sub1 fuel) vis) ty))]
+            [expected-core
+             (compile-expected body raw-result expected-core env globals records (sub1 fuel) vis)]
+            [else (compile-term body env globals records (sub1 fuel))]))
+    (define (step es env vis next [pending (map car es)])
+      (define xs (map car es))
+      (define-values (ids inner) (abstract-bind xs env s))
+      (define shapes vis)
+      (define pairs
+        (for/list ([e es] [id ids])
+          (match-define (list x t rhs) e)
+          (set! shapes (extend-visible x #f shapes))
+          (define rhs*
+            (parameterize ([current-unavailable-locals
+                            (append pending-block
+                                    (filter (lambda (x) (not (wildcard? x))) pending)
+                                    (current-unavailable-locals))])
+             (cond [t
+                   (define ty (compile-term t env globals records (sub1 fuel)))
+                   (define shape (visible-list-shape t ty (map car env)))
+                   (set! shapes (extend-visible x shape shapes))
+                   (like rhs (list 'ann (compile-expected rhs t ty env globals records (sub1 fuel) vis) ty))]
+                  [else
+                   (define compiled (compile-term rhs env globals records (sub1 fuel)))
+                   (match (list (syntax->list rhs) (syntax->list compiled))
+                     [(list (list a _ raw-ty) (list ca _ core-ty))
+                      #:when (and (eq? (keyword a) 'ann) (eq? (syntax-e ca) 'ann)
+                                  (not (local-ref a env)) (not (global-ref a globals)))
+                      (define shape (visible-list-shape raw-ty core-ty (map car env)))
+                      (set! shapes (extend-visible x shape shapes))]
+                     [_ (void)])
+                   compiled])))
+          (list id rhs*)))
+      (define body (next inner shapes))
+      (if (null? pairs) body (like s (list '#%local-definitions pairs body))))
+    (if (eq? (keyword op) 'let)
+        (step entries locals visible finish)
+        (let loop ([es entries] [env locals] [vis visible])
+          (if (null? es) (finish env vis)
+              (step (list (car es)) env vis
+                    (lambda (inner vis*) (loop (cdr es) inner vis*))
+                    (map car es))))))
   (define (compile-expected body raw core locals globals records
                             [fuel 10000] [visible '()])
     (when (zero? fuel) (raise-syntax-error 'pre-pie "surface expansion budget exhausted" body))
@@ -514,8 +693,12 @@
     (define (mark v)
       (syntax-property v match-compiled-result core))
     (match (syntax->list body)
-      [(list op args inner)
-       #:when (actual? op 'lambda)
+      [(list op _ ...)
+       #:when (or (actual? op 'let) (actual? op 'let*) (actual? op 'local-sequence))
+       (compile-local body locals globals records fuel visible raw core)]
+      [(list op args bodies ...)
+       #:when (and (actual? op 'lambda) (pair? bodies) (not (eq? (keyword (car bodies)) ':)))
+       (define inner (sequence-body bodies body (append (or (syntax->list args) '()) (map car locals))))
        (define xs (syntax->list args))
        (define info
          (and xs (andmap identifier? xs)
@@ -552,7 +735,7 @@
          [empty-pi-codomain
           (compile-expected inner empty-pi-codomain core locals globals records
                             (sub1 fuel) visible)]
-         [(not info) (plain body)]
+         [(not info) (plain (like body (list op args inner)))]
          [else
            (let ()
              (define-values (ids env) (abstract-bind xs locals body))
@@ -563,23 +746,16 @@
              (define dep? (eq? (keyword (car (syntax->list raw))) 'Pi))
              (define mappings
                (if dep? (map cons (map car compiled-fields) ids) '()))
-             ;; A type from an outer scope stays scoped to its canonical
-             ;; identities. Only shadowing of the scrutinee key hides a
-             ;; saved shape. Preserve the raw-type conservative same-group
-             ;; policy for dependent telescope fields only.
-             (define inherited
-               (filter (lambda (entry) (not (mentions-any? (car entry) xs))) visible))
+             ;; Each domain is already compiled in its correct preceding
+             ;; scope. Future SAME-spelling binders cannot change that shape.
+             ;; Conversely a later binding hides an earlier visible shape
+             ;; even when the later binding has no recognizable List form.
              (define next-visible
-               (append
-                (filter values
-                 (for/list ([x xs] [f fields] [cf compiled-fields] [i (in-naturals)]
-                            #:unless (or (wildcard? x)
-                                         (and dep? (mentions-any? (cadr f) (drop xs i)))))
-                   (define shape (visible-list-shape (cadr f)
-                       (replace-identities (cadr cf) (take mappings (if dep? i 0)))
-                       (append (if dep? (take xs i) '()) (map car locals))))
-                   (and shape (cons x shape))))
-                inherited))
+               (for/fold ([vis visible]) ([x xs] [f fields] [cf compiled-fields] [i (in-naturals)])
+                 (define shape (visible-list-shape (cadr f)
+                   (replace-identities (cadr cf) (take mappings (if dep? i 0)))
+                   (append (if dep? (take xs i) '()) (map car locals))))
+                 (extend-visible x shape vis)))
              (define result
                (compile-expected inner raw-result
                  (replace-identities core-result mappings) env globals records
@@ -699,6 +875,8 @@
            (raise-syntax-error 'pre-pie "anonymous binding `_` cannot be referenced" op))
          (when (eq? (syntax-e op) '#%refl)
            (raise-syntax-error 'pre-pie "private proof introduction" op))
+         (when (eq? (syntax-e op) '#%local-definitions)
+           (raise-syntax-error 'pre-pie "private local-definition source marker" op))
          (define tr
            (and (not (local-ref op locals)) (not (global-ref op globals))
                 (not (keyword op)) (not (list-mode op))
@@ -746,15 +924,18 @@
          (raise-syntax-error 'pre-pie "anonymous binding `_` cannot be referenced" s))
        (when (eq? (syntax-e s) '#%refl)
          (raise-syntax-error 'pre-pie "private proof introduction" s))
+       (when (eq? (syntax-e s) '#%local-definitions)
+         (raise-syntax-error 'pre-pie "private local-definition source marker" s))
        (or (let ([v (or (local-ref s locals) (global-ref s globals))])
              (and v (like s (syntax-e v))))
            (let ([r (global-ref s records)]) (and r (schema-shape r)))
            (let ([v ((discover) s)]) (and v (like s (syntax-e v))))
            (let ([tag (keyword s)]) (and (memq tag atoms) (like s tag)))
            (raise-syntax-error 'pre-pie
-             (if (identifier-binding s)
-                 "native binding is not a checked mathematical name"
-                 "unbound mathematical name") s))]
+             (cond [(mentions-any? s (current-unavailable-locals))
+                    "forward or recursive local definition; unbound mathematical name in this RHS"]
+                   [(identifier-binding s) "native binding is not a checked mathematical name"]
+                   [else "unbound mathematical name"]) s))]
       [else
        (match (syntax->list s)
          [(cons op rest)
@@ -766,11 +947,18 @@
             (raise-syntax-error 'pre-pie "anonymous binding `_` cannot be referenced" op))
           (when (eq? (syntax-e op) '#%refl)
             (raise-syntax-error 'pre-pie "private proof introduction" s))
+          (when (eq? (syntax-e op) '#%local-definitions)
+            (raise-syntax-error 'pre-pie "private local-definition source marker" op))
           (when (and (identifier? op) (not head)
                      (not (local-ref op locals)) (not (global-ref op globals))
                      (not (math-slot op))
                      (free-identifier=? op #'lambda))
             (raise-syntax-error 'pre-pie "Racket lambda is not mathematical syntax; import Pre-Pie lambda for macro templates" op))
+          (when (and (identifier? op) (not head)
+                     (not (local-ref op locals)) (not (global-ref op globals))
+                     (not (math-slot op))
+                     (or (free-identifier=? op #'host-racket-let) (free-identifier=? op #'host-racket-let*)))
+            (raise-syntax-error 'pre-pie "Racket let/let* is not mathematical syntax; import Pre-Pie let/let* for macro templates" op))
           ;; Expand ordinary native macro transformers, not checked mathematical
           ;; functions or the authentic mathematical syntax tokens themselves.
           (define transformer
@@ -782,27 +970,34 @@
                   (list-mode op))
              (compile-list rest (list-mode op))]
             [(and (procedure? transformer) (not (math-binding? transformer)))
-             (go (syntax-local-apply-transformer transformer op 'expression #f s))]
+             (define expanded (syntax-local-apply-transformer transformer op 'expression #f s))
+             (go (syntax-property expanded macro-source-origin
+                                  (or (syntax-property s macro-source-origin) s)))]
             [else
              (match (cons head rest)
+               [(list (or 'define 'define-opaque ': 'match-define) _ ...)
+                (raise-syntax-error 'pre-pie "local definitions need a final result; a definition is not a mathematical expression"
+                                    (or (syntax-property s macro-source-origin) s))]
                [(list (or 'Pi 'Π 'Sigma 'Σ) g body)
                 (define fields (groups g s))
                 (define-values (ids env) (abstract-bind (map car fields) locals s))
-                (define nested
-                  (for/list ([field fields] [id ids] [i (in-naturals)])
-                    (like (car field) (list id ': (go (cadr field)
-                                                   (append (filter (lambda (entry) (not (wildcard? (car entry))))
-                                                                   (take (map cons (map car fields) ids) i))
-                                                           locals))))))
-                (if (null? fields) (go body env)
-                    (like s (list head nested (go body env))))]
+                (define-values (rev domain-env)
+                  (for/fold ([rev '()] [scope locals]) ([field fields] [id ids])
+                    (define ty (go (cadr field) scope))
+                    (values (cons (like (car field) (list id ': ty)) rev)
+                            (extend-abstract (car field) id scope))))
+                (if (null? fields) (go body domain-env)
+                    (like s (list head (reverse rev) (go body domain-env))))]
                [(list (or 'lambda 'λ) _ colon _ _ ...)
                 #:when (eq? (keyword colon) ':)
-                (go (typed-lambda-ascription s))]
-               [(list (or 'lambda 'λ) params body)
+                (go (typed-lambda-ascription s (map car locals)))]
+               [(list (or 'let 'let* 'local-sequence) _ ...)
+                (compile-local s locals globals records fuel '())]
+               [(list (or 'lambda 'λ) params bodies ...)
                 (define-values (ids env) (abstract-bind (or (syntax->list params)
                                                     (raise-syntax-error 'pre-pie "expected parameters" s))
                                                 locals s))
+                (define body (sequence-body bodies s (map car env)))
                 (if (null? ids) (go body env)
                     (like s (list head ids (go body env))))]
                [(list (or 'split 'J) p motive branch)

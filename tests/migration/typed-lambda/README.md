@@ -36,8 +36,10 @@ An explicitly typed nested function head preserves each parameter group
 
 The parser collects groups from the innermost named head outward,
 then builds nested Pi and lambda; it never flattens distinct groups.
-An inner group may shadow an earlier group, while within-group duplicate
-binders are rejected by the unchanged binder validator. Every group,
+Every binder is a unary abstraction and later binders may shadow earlier
+ones even within the same group. The old duplicate.rkt and
+nested-head-duplicate.rkt inputs retain their exact historical source but
+are now run as positives. Every group,
 including an empty one, uses the existing lexical/zero-currying rules.
 An inline opaque variable or nested typed function header is still
 checked before its body is hidden. The old ordinary untyped nested

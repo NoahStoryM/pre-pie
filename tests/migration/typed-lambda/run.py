@@ -10,12 +10,13 @@ ROOT = HERE.parents[2]
 RACKET = os.environ.get("RACKET", "racket")
 forms = ["inline", "anonymous", "ascription", "separate", "inline-variable", "nested-head", "nested-lambda"]
 positives = [HERE / "forms" / (name+".rkt") for name in forms] + [
-    HERE/"positive.rkt", HERE/"client.rkt"
+    HERE/"positive.rkt", HERE/"client.rkt",
+    # These exact historical sources were rejected before the new ruling.
+    HERE/"negative"/"duplicate.rkt", HERE/"negative"/"nested-head-duplicate.rkt"
 ]
 negatives = {
     "ann-body.rkt": "type mismatch",
     "double-header.rkt": "duplicate mathematical binding",
-    "duplicate.rkt": "invalid or duplicate mathematical binders",
     "forward-domain.rkt": "unbound mathematical name",
     "inner-annotation.rkt": "type mismatch",
     "large-type.rkt": "large type is not an inhabitant of Type0",
@@ -40,7 +41,6 @@ negatives = {
     "inline-variable-extra.rkt": "annotated variable definition needs one expression",
     "inline-variable-double.rkt": "duplicate mathematical binding",
     "inline-variable-opaque.rkt": "type mismatch",
-    "nested-head-duplicate.rkt": "invalid or duplicate mathematical binders",
     "nested-head-forward.rkt": "unbound mathematical name",
     "nested-head-untyped.rkt": "bad definition header",
     "list-shadow.rkt": "type mismatch",
