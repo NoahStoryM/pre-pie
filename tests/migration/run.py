@@ -251,6 +251,8 @@ with tempfile.TemporaryDirectory(prefix="pre-pie-migration-") as temp:
     elif args.group=="surface":
         run("local-bindings-p0", ["python3",ROOT/"research/80-local-bindings/run.py"],
             env=formal_env,required=("PASS local bindings:",),timeout=600)
+        run("local-ssa-p1", ["python3",ROOT/"research/p1-ssa-local/run.py"],
+            env=formal_env,required=("PASS P1:",),timeout=600)
         run("base-construction-migration", ["python3",HERE/"constructions/run.py"],
             env=formal_env,required=("PASS Base construction:",),timeout=600)
         run("explicit-pair-api", ["python3",HERE/"pair-interface/run.py"],
