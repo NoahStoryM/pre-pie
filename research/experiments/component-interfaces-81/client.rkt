@@ -1,0 +1,13 @@
+#lang pre-pie
+(require "api.rkt" "word.rkt" "pair.rkt")
+(define (word-client [w : Word]) : (= Word ((cell-api-read word-sealed) ((cell-api-make word-sealed) w)) w)
+  (client word-sealed w))
+(define (pair-client [w : Word]) : (= Word ((cell-api-read pair-sealed) ((cell-api-make pair-sealed) w)) w)
+  (client pair-sealed w))
+(define (both-transparent [w : Word]) : (= Word ((cell-api-read word-api) ((cell-api-make word-api) w))
+                                              ((cell-api-read pair-api) ((cell-api-make pair-api) w)))
+  (refl Word w))
+(define (word-derived [w : Word]) : (= Word ((reader-api-get (derive word-sealed)) w) w)
+  ((reader-api-get-make (derive word-sealed)) w))
+(define (pair-derived [w : Word]) : (= Word ((reader-api-get (derive pair-sealed)) w) w)
+  ((reader-api-get-make (derive pair-sealed)) w))
